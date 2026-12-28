@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ultrathin photocatalysts for CO₂ reduction</title>
+<meta name="claude:search" content="An interactive explainer of photocatalytic CO2 reduction on ultrathin materials. Choose a product, change sheet thickness and light, and watch electrons and holes move to the surface.">
+<style>
+:root{color-scheme:light;--bg:#eef5f3;--ink:#122b2a;--card:#fff;--a:#00796b;--e:#2457d6;--h:#c43d5b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1f20;--ink:#e4f2ef;--card:#183031;--a:#4fc3b0;--e:#8fb0ff;--h:#ff8fa5}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1f20;--ink:#e4f2ef;--card:#183031;--a:#4fc3b0;--e:#8fb0ff;--h:#ff8fa5}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:20px}
+h1{font:600 1.7rem/1.25 Georgia,serif}
+canvas{width:100%;background:var(--card);border-radius:10px}
+label{display:block;margin:12px 0}
+input,select{width:100%;accent-color:var(--a);font:inherit}
+output{font-weight:700}
+.eq{background:var(--card);border-left:4px solid var(--a);padding:10px 14px}
+</style></head><body><main>
+<h1>Turning CO₂ into fuel with ultrathin photocatalysts</h1>
+<p>Light excites an electron (<b style="color:var(--e)">e⁻</b>) and leaves a hole (<b style="color:var(--h)">h⁺</b>). Electrons reduce CO₂; holes oxidise water. In a thinner sheet, both have less distance to travel, so fewer recombine on the way.</p>
+<canvas id="c" width="640" height="300" role="img" aria-label="Animation of charges moving through a photocatalyst sheet"></canvas>
+<label>Sheet thickness: <output id="tv"></output><input id="t" type="range" min="1" max="100" value="10"></label>
+<label>Light intensity<input id="l" type="range" min="1" max="10" value="5"></label>
+<label>Product<select id="p">
+<option value="CO|CO₂ + 2H⁺ + 2e⁻ → CO + H₂O">Carbon monoxide</option>
+<option value="HCOOH|CO₂ + 2H⁺ + 2e⁻ → HCOOH">Formic acid</option>
+<option value="CH₃OH|CO₂ + 6H⁺ + 6e⁻ → CH₃OH + H₂O">Methanol</option>
+<option value="CH₄|CO₂ + 8H⁺ + 8e⁻ → CH₄ + 2H₂O">Methane</option></select></label>
+<div class="eq"><div id="r"></div><div>2H₂O → O₂ + 4H⁺ + 4e⁻</div></div>
+<p>Common ultrathin materials include g-C₃N₄ nanosheets, TiO₂ and Bi-based layers, and MXene composites. Thin sheets also expose more active sites, though very thin ones can absorb less light.</p>
+<p><small>A simplified teaching model: motion and survival rates are illustrative, not measured data.</small></p>
+</main><script>
+const $=id=>document.getElementById(id),g=$('c').getContext('2d');
+let q=[],n=0;
+const col=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function text(s,x,y,v){g.fillStyle=col(v);g.fillText(s,x,y)}
+function draw(){
+const t=+$('t').value,h=20+t*1.3,top=150-h/2,p=$('p').value.split('|');
+$('tv').textContent=t+' nm';$('r').textContent=p[1];
+g.clearRect(0,0,640,300);g.font='18px system-ui';
+g.globalAlpha=.2;g.fillStyle=col('--a');g.fillRect(80,top,480,h);g.globalAlpha=1;
+text('☀ light',20,30,'--ink');text('CO₂ → '+p[0],440,30,'--e');text('H₂O → O₂',440,285,'--h');
+if(++n%(22-2*$('l').value)==0){const x=110+Math.random()*420;
+for(const d of[-1,1])q.push({x,y:150,d,age:0,ok:Math.random()<1-t/130})}
+q=q.filter(c=>{c.age++;const k=c.age/70;
+c.y=150+c.d*k*(h/2+25);
+if(!c.ok&&k>.5){text('✕',c.x,c.y,'--ink');return c.age<50}
+g.fillStyle=col(c.d<0?'--e':'--h');g.beginPath();g.arc(c.x+(c.d<0?-6:6),c.y,6,0,7);g.fill();
+return k<1});
+if(!still)requestAnimationFrame(draw)}
+if(still){for(const i of['t','p'])$(i).oninput=draw}draw();
+</script></body></html>

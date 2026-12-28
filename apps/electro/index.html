@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ElectroWorkstation</title>
+<meta name="claude:search" content="A virtual potentiostat for water splitting research. Run simulated CV, LSV, EIS, chronopotentiometry and chronoamperometry on HER and OER catalysts, compare them and export CSV. Dark laboratory instrument layout.">
+<style>
+:root{color-scheme:dark;--bg:#0d1821;--p:#142433;--l:#29425a;--t:#e3edf5;--m:#8fa8bd;--a:#f2b84b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:13px/1.4 system-ui,sans-serif}
+header{padding:10px 14px;border-bottom:2px solid var(--a)}h1{margin:0;font-size:20px}h2{font-size:14px;margin:8px 0}
+.note,small{color:var(--m)}main{display:grid;grid-template-columns:270px minmax(0,1fr) 270px;gap:10px;padding:10px}
+section{background:var(--p);border:1px solid var(--l);border-radius:4px;padding:10px;min-width:0;margin-bottom:10px}
+@media(max-width:960px){main{grid-template-columns:1fr}}
+label{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0}
+input,select{width:130px;background:var(--bg);color:var(--t);border:1px solid var(--l);padding:3px}input[type=checkbox]{width:auto}
+button{background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:3px;padding:6px 10px;margin:0 3px 4px 0;cursor:pointer}
+button.on,#start{background:var(--a);color:#172018;border-color:var(--a)}
+svg{width:100%;height:auto;touch-action:none;background:#08121a;margin-top:6px}svg text{fill:#8fa8bd;font-size:11px}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:3px 5px;border-bottom:1px solid var(--l);text-align:left}
+#warn{color:var(--a)}
+</style></head><body>
+<header><h1>ElectroWorkstation</h1><div class="note">Interactive electrochemical workstation for water splitting research. All data are <b>simulated</b> from illustrative parameters; nothing is measured or a literature value.</div></header>
+<main>
+<div><section><h2>Cell and electrodes</h2><div id="cell"></div></section></div>
+<div><section>
+<div id="tabs"></div><div id="modes"></div><div id="params"></div>
+<button id="start">Start</button><button id="pause">Pause</button><button id="stop">Stop</button><button id="clear">Clear plot</button><button id="reset">Reset settings</button>
+<div id="warn" role="status"></div><small id="status">Dashed line previews the current settings. Scroll to zoom, drag to pan, double-click to refit.</small>
+<div id="plots"></div></section>
+<section><h2>Compare catalysts under current conditions</h2><div id="pick"></div><button id="cmp">Compare selected</button><div id="cmpOut"></div></section>
+<section><h2>Experiment history</h2><button id="sum">Export summary CSV</button><div class="sc" id="hist"></div></section></div>
+<div><section><h2>Results</h2><div id="res"><small>Press Start to run an experiment.</small></div></section><section><h2>Reaction pathway</h2><div id="path"></div></section></div>
+</main>
+<script>
+// name: j0HER, bHER, j0OER, bOER (mA/cm², mV/dec at pH 14, 25 °C), Cdl mF/cm², drift HER, OER (mV/h), class, redox E
+const C={};`Pt,.6,35,2e-6,110,2,.6,3,pt
+Pt/C,1.2,38,3e-6,110,12,1,6,pt
+Pt black,1.5,36,3e-6,110,20,1.2,6,pt
+Pt-NiO,1.6,40,4e-5,80,9,.7,2,pt,1.38
+Pt-RuO2,1.3,40,1.5e-4,62,15,.8,1.5,pt,.8
+Pt-Co3O4,1.1,42,2e-5,75,9,.9,2,pt,1.15
+Pt-TiO2,.9,40,3e-7,120,7,.4,1,pt
+Pt-CeO2,1,41,5e-7,115,8,.5,1,pt
+Ni,.1,115,4e-5,80,3,1.5,3,tm,1.38
+NiO,.04,115,2e-5,75,4,1.5,2,tm,1.38
+Ni(OH)2,.03,110,4e-5,70,6,2,2,tm,1.38
+NiFe LDH,.02,105,1e-5,42,7,2,1,tm,1.43
+NiCo2O4,.06,100,2e-5,60,10,1.5,2,tm,1.3
+Co3O4,.03,100,1.5e-5,62,8,1.5,2,tm,1.2
+CoP,.12,60,8e-6,65,10,2,6,tm,1.2
+Ni2P,.1,62,1e-5,64,9,2,5,tm,1.38
+MoS2,.015,65,1e-7,120,8,2,10,tm
+Ni-Mo,.8,60,2e-6,95,12,2.5,6,tm,1.38
+Co-Mo,.3,70,3e-6,90,10,2.5,6,tm,1.2
+Fe-Ni,.1,100,3e-5,50,5,2,2,tm,1.4
+RuO2,.15,80,3e-4,58,18,3,4,ox,.8
+IrO2,.08,90,1.2e-4,60,15,2,.8,ox,.95
+RuO2-TiO2,.08,85,1.5e-4,62,14,2,1.5,ox,.8
+NiFeOOH,.02,110,1.5e-5,40,6,2,1,tm,1.43
+Pt-NiFe LDH,.9,42,1.2e-5,43,10,1,1.2,pt,1.43
+MXene-based,.15,70,5e-6,75,16,2,8,tm
+MOF-derived,.12,75,2e-5,58,22,2,3,tm,1.3
+Custom,.1,80,1e-5,65,8,2,3,tm`.split('\n').forEach(s=>{const a=s.split(',');C[a[0]]={v:a.slice(1,8).map(Number),k:a[8],e:+a[9]||0}});
+const EL={'0.5 M H2SO4':[.5,.3,'a',2.2],'1.0 M H2SO4':[1,0,'a',1.4],'0.1 M KOH':[.1,13,'b',8],'1.0 M KOH':[1,14,'b',1.2],'6.0 M KOH':[6,14.8,'b',.8],'1.0 M PBS':[1,7,'n',6],'Custom':[1,7,'n',4]};
+const SUB={'Glassy Carbon':1,'Nickel Foam':2.2,'Carbon Cloth':1.5,'Carbon Paper':1.3,'Titanium':.9,'Stainless Steel':1.1};
+const REF={'Ag/AgCl':.197,'Hg/HgO':.098,'SCE':.241,'RHE':0,'Custom':.2};
+const $=i=>document.getElementById(i),O=Object.keys;
+const F=(k,l,u,d,o,tip)=>({k,l,u,d,o,tip});
+const CELL=[F('cat','Working electrode','','Pt/C',O(C)),F('name','Custom name','','My catalyst'),F('j0H','Custom j0 HER','mA/cm²',.1),F('bH','Custom Tafel HER','mV/dec',80),F('j0O','Custom j0 OER','mA/cm²',1e-5),F('bO','Custom Tafel OER','mV/dec',65),
+F('type','Catalyst type','','Supported',['Supported','Unsupported (bulk)']),F('sup','Support material','','Carbon black',['Carbon black','Graphene/CNT','Metal oxide','None']),F('pt','Pt content (Pt catalysts)','wt%',20),F('m2','Second metal (bimetallics)','at%',25),F('syn','Pt/oxide interface factor','×',1.5,0,'Multiplies j0 HER for Pt-oxide catalysts'),
+F('sub','Substrate','','Glassy Carbon',O(SUB)),F('load','Loading','mg/cm²',.5),F('A','Geometric area','cm²',1),F('el','Electrolyte','','1.0 M KOH',O(EL)),F('conc','Concentration','M',1),F('pH','pH','',14),F('T','Temperature','°C',25),F('rpm','Rotation','rpm',1600),
+F('ref','Reference electrode','',  'Hg/HgO',O(REF)),F('eref','Custom ref. vs SHE','V',.2),F('ce','Counter electrode','','Graphite rod',['Platinum wire','Graphite rod','Glassy carbon','Nickel foam']),F('cfg','Cell','','Single compartment',['Single compartment','H-cell (membrane)']),F('ir','iR compensation','%',0),F('Cs','Specific capacitance','mF/cm²',.04,0,'Used to convert Cdl to ECSA')];
+const TP={CV:[F('e1','Initial potential','V',0),F('ev','Vertex potential','V',1.6),F('e2','Final potential','V',0),F('sr','Scan rate','mV/s',50),F('cyc','Cycles','',2),F('lim','Current range ±','mA',200),F('step','Sampling interval','mV',5)],
+LSV:[F('s','Start (low |j|)','V',0),F('f','End','V',-.45),F('dir','Scan direction','','Forward',['Forward','Reverse']),F('sr','Scan rate','mV/s',5),F('at','Read j at','V',-.2)],
+EIS:[F('fh','Highest frequency','Hz',1e5),F('fl','Lowest frequency','Hz',.01),F('amp','AC amplitude','mV',5),F('dc','DC bias','V',-.1),F('n','Points (log spaced)','',60),F('cpe','Equivalent circuit','','Randles',['Randles','Randles with CPE'])],
+CP:[F('j','Current density','mA/cm²',10),F('I','Applied current (0 = use density)','mA',0),F('dur','Duration','',2),F('u','Time unit','','hours',['seconds','minutes','hours']),F('dt','Sampling interval','s',20)],
+CA:[F('E','Applied potential','V',-.15),F('dur','Duration','',1),F('u','Time unit','','hours',['seconds','minutes','hours']),F('dt','Sampling interval','s',10)]};
+let p={},tech='LSV',mode='HER',runs=[],live=null,id=0;
+const defs=()=>{p={};CELL.concat(...O(TP).map(t=>TP[t].map(f=>({...f,k:t+f.k})))).forEach(f=>p[f.k]=f.d)};
+function modeDefaults(){const h=mode=='HER';Object.assign(p,{LSVs:h?0:1.23,LSVf:h?-.45:1.85,LSVat:h?-.2:1.55,EISdc:h?-.1:1.55,CAE:h?-.15:1.55,CVev:h?-.3:1.7,CVe1:h?.6:1,CVe2:h?.6:1})}
+function fields(box,list,pre){box.innerHTML='';list.forEach(f=>{const k=pre+f.k,l=document.createElement('label');l.title=f.tip||f.l;l.textContent=f.l+(f.u?' ('+f.u+')':'');
+const e=document.createElement(Array.isArray(f.o)?'select':'input');if(Array.isArray(f.o))f.o.forEach(o=>e.add(new Option(o)));else e.type=typeof f.d=='number'?'number':'text',e.step='any';
+e.value=p[k];e.onchange=()=>{p[k]=typeof f.d=='number'?(e.value===''?f.d:+e.value):e.value;if(f.k=='el'){const x=EL[p.el];p.conc=x[0];p.pH=x[1];ui()}else preview()};l.append(e);box.append(l)})}
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+// Model for one catalyst under the current cell settings
+function model(cat){const c=C[cat],v=c.v.slice();if(cat=='Custom')[v[0],v[1],v[2],v[3]]=[p.j0H,p.bH,p.j0O,p.bO];
+const T=p.T+273.15,E=EL[p.el],acid=(14-clamp(p.pH,0,15))/14,noble=c.k!='tm';
+let g=Math.pow(Math.max(p.load,.001)/.5,.7)*SUB[p.sub]*(p.type=='Supported'?({'Carbon black':1,'Graphene/CNT':1.3,'Metal oxide':1.1,'None':.8}[p.sup]):.7);
+if(c.k=='pt')g*=Math.pow(Math.max(p.pt,.1)/20,.6);
+if(/^(Ni-Mo|Co-Mo|Fe-Ni|NiFe|NiCo)/.test(cat)){const x=clamp(p.m2,1,99)/100;g*=.4+2.4*x*(1-x)/.75}
+const ar=(Ea)=>Math.exp(-Ea/8.314*(1/T-1/298.15));
+const j0H=v[0]*g*ar(30000)*Math.pow(c.k=='pt'?8:c.k=='tm'?.5:2,acid)*(/^Pt-/.test(cat)?p.syn:1),j0O=v[2]*g*ar(45000)*Math.pow(noble?1.5:.05,acid);
+const conc=Math.max(p.conc,.01)/E[0],r=E[3]/Math.pow(conc,.7)*(p.cfg[0]=='H'?1.5:1)/(1+.012*(p.T-25));
+return{cat,j0:mode=='HER'?j0H:j0O,b:(mode=='HER'?v[1]:v[3])*T/298.15,r,cdl:v[4]*g,e:c.e,pt:c.k=='pt',T,jL:(150+6*Math.sqrt(Math.max(p.rpm,0)))*Math.min(conc,3),
+drift:(mode=='HER'?v[5]:v[6])*ar(25000)*(noble?1:1+15*Math.max(acid,0)),er:mode=='HER'?0:1.229-.00085*(T-298.15),s:mode=='HER'?-1:1}}
+// Butler-Volmer (symmetric) + Koutecky-Levich limit + uncompensated iR
+const eta=(m,j)=>m.b/1000/Math.LN10*Math.asinh(j/(1-j/m.jL)/(2*m.j0));
+const Eof=(m,j)=>m.er+m.s*(eta(m,j)+j*m.r*(1-clamp(p.ir,0,100)/100)/1000);
+function jF(m,E){const d=m.s*(E-m.er);if(d<=0)return m.s*Math.max(2*m.j0*Math.sinh(d*1000*Math.LN10/m.b),-1);let a=0,b=m.jL*.99999;for(let i=0;i<50;i++){const x=(a+b)/2;m.s*(Eof(m,x)-m.er)>d?b=x:a=x}return m.s*a}
+const G=(x,c,w)=>Math.exp(-(((x-c)/w)**2));
+const noise=i=>1+.004*Math.sin(i*12.9898)*Math.cos(i*4.1);
+function cvJ(m,E,d,v){let j=(E<0?jF(model2.HER,E):0)+(E>model2.OER.er?jF(model2.OER,E):0)+d*m.cdl*v;if(m.e)j+=d*m.cdl*v*5*G(E,m.e+d*.04,.06);if(m.pt){j+=d*m.cdl*v*3*(G(E,.12,.05)+.7*G(E,.27,.04))*(E>0);j+=d>0?m.cdl*v*1.5*G(E,1,.2):-m.cdl*v*4*G(E,.75,.08)}return j}
+let model2={};
+function both(cat){const k=mode;mode='HER';const h=model(cat);mode='OER';const o=model(cat);mode=k;model2={HER:h,OER:o}}
+function zRandles(f,Rs,Rct,Q,n){const w=2*Math.PI*f,a=Math.pow(w,n)*Q,yr=1/Rct+a*Math.cos(n*Math.PI/2),yi=a*Math.sin(n*Math.PI/2),d=yr*yr+yi*yi;return[Rs+yr/d,-yi/d]}
+function fit(d,cpe){let q=[d[0][1],Math.max(d[d.length-1][1]-d[0][1],.01),1e-3,cpe?.8:1];const err=q=>d.reduce((s,[f,x,y])=>{const z=zRandles(f,...q);return s+((z[0]-x)**2+(z[1]+y)**2)/(x*x+y*y)},0);
+let st=[.3,.5,2,.1],e=err(q);for(let it=0;it<150;it++)for(let i=0;i<(cpe?4:3);i++){let hit=0;for(const s of[1,-1]){const t=q.slice();t[i]=i<3?t[i]*(1+st[i])**s:clamp(t[i]+s*st[i],.5,1);const u=err(t);if(u<e){e=u;q=t;hit=1;break}}if(!hit)st[i]*=.7}return q}
+const fm=x=>x==null||!isFinite(x)?'not reached':Math.abs(x)>=1e4||(x&&Math.abs(x)<.01)?x.toExponential(2):+x.toFixed(2);
+function simulate(cat,t=tech){const m=model(cat),P=k=>p[t+k],A=Math.max(p.A,.001),R={},tc=[];both(cat);let d=[];
+const ecsa=m.cdl*A/p.Cs;Object.assign(R,{'Cdl (mF/cm², model)':m.cdl,'ECSA (cm², from Cdl)':ecsa,'Rs (Ω)':m.r/A});
+if(t=='LSV'){let a=P('s'),b=P('f');if(P('dir')=='Reverse')[a,b]=[b,a];for(let i=0;i<=300;i++){const E=a+(b-a)*i/300,j=jF(m,E)*noise(i)+Math.sign(b-a)*m.cdl*P('sr')/1000;d.push([E,j,i*Math.abs(b-a)*1000/300/Math.max(P('sr'),.001)])}
+const lo=Math.min(a,b),hi=Math.max(a,b);[10,50,100].forEach(j=>{const E=Eof(m,j);R['η'+j+' (mV)']=j<m.jL&&E>=lo&&E<=hi?m.s*(E-m.er)*1000:null});
+for(let i=0;i<=20;i++){const j=10**(i/20),E=Eof(m,j);if(E>=lo&&E<=hi)tc.push([Math.log10(j),m.s*(E-m.er)*1000])}
+if(tc.length>5){const n=tc.length,sx=tc.reduce((s,q)=>s+q[0],0),sy=tc.reduce((s,q)=>s+q[1],0),k=(n*tc.reduce((s,q)=>s+q[0]*q[1],0)-sx*sy)/(n*tc.reduce((s,q)=>s+q[0]**2,0)-sx*sx);R['Tafel slope, 1–10 mA/cm² (mV/dec)']=k;R['j0, Tafel extrapolation (mA/cm²)']=10**(-(sy-k*sx)/n/k)}
+const on=Eof(m,1);R['Onset, |j| = 1 (V)']=on>=lo&&on<=hi?on:null;R['j at read potential (mA/cm²)']=jF(m,P('at'));R['ECSA-normalized j there (mA/cm²)']=jF(m,P('at'))/ecsa*A}
+if(t=='CV'){const v=Math.max(P('sr'),.1)/1000,st=Math.max(P('step'),1)/1000;let time=0;for(let c=0;c<clamp(P('cyc'),1,10);c++)for(const[a,b]of[[P('e1'),P('ev')],[P('ev'),P('e2')]]){const n=Math.min(800,Math.ceil(Math.abs(b-a)/st));for(let i=0;i<n;i++){const E=a+(b-a)*i/n;time+=Math.abs(b-a)/n/v;d.push([E,clamp(cvJ(m,E,Math.sign(b-a),v)*noise(i),-P('lim')/A,P('lim')/A),time])}}
+R['Peak anodic j (mA/cm²)']=Math.max(...d.map(q=>q[1]));R['Peak cathodic j (mA/cm²)']=Math.min(...d.map(q=>q[1]))}
+if(t=='EIS'){const n=clamp(P('n'),10,150),h=Math.max(P('fh'),1),l=clamp(P('fl'),.001,h/10),j=Math.abs(jF(m,P('dc'))),jk=j/(1-j/m.jL),rct=m.b/Math.LN10/Math.sqrt(jk*jk+4*m.j0*m.j0)/(1-j/m.jL)**2/A;
+for(let i=0;i<n;i++){const f=h*(l/h)**(i/(n-1)),z=zRandles(f,m.r/A,rct,m.cdl*A/1000,P('cpe')=='Randles'?1:.88),k=1+(noise(i)-1)*5/Math.max(P('amp'),1);d.push([f,z[0]*k,-z[1]*k])}
+const q=fit(d,P('cpe')!='Randles');R['Rs (Ω)']=q[0];R['Rct, fitted (Ω)']=q[1];R[q[3]<1?'CPE Q (F·sⁿ⁻¹)':'Cdl, fitted (F)']=q[2];if(q[3]<1)R['CPE n']=q[3];R['Characteristic frequency (Hz)']=(q[1]*q[2])**(-1/q[3])/(2*Math.PI)}
+if(t=='CP'||t=='CA'){const dur=Math.max(P('dur'),.001)*{seconds:1,minutes:60,hours:3600}[P('u')],n=Math.round(clamp(dur/Math.max(P('dt'),.1),10,800));
+const J=t=='CP'?(P('I')>0?P('I')/A:Math.abs(P('j'))):0;for(let i=0;i<=n;i++){const s=dur*i/n,h=s/3600;
+if(t=='CP'){const loss=m.drift*Math.sqrt(J/10)*h/1000;d.push([s,Eof(m,Math.min(J,m.jL*.99))+m.s*(loss+.008*(1-Math.exp(-s/60)))+(noise(i)-1)*.2])}
+else{const j=jF(m,P('E'));d.push([s,j*(1-Math.min(.8,m.drift*h/m.b*2))*(1+.3*Math.exp(-s/20))*noise(i)])}}
+const y=d.map(q=>q[1]),a=y[0],z=y[y.length-1],avg=y.reduce((s,x)=>s+x)/y.length;
+if(t=='CP'){const e0=Math.abs(a-m.er),dr=(z-a)*1000;Object.assign(R,{'Current (mA)':J*A,'Initial E (V)':a,'Final E (V)':z,'Drift (mV)':dr,'Average E (V)':avg,'Average η (mV)':Math.abs(avg-m.er)*1000,'Stability (% η retained)':100*(1-Math.abs(dr)/1000/e0)})}
+else Object.assign(R,{'Initial j (mA/cm²)':a,'Final j (mA/cm²)':z,'Current retention (%)':a?z/a*100:null})}
+return{d,R,tc,m}}
+// SVG plot with zoom and pan
+function plot(title,xl,yl,series,logx){const box=document.createElement('div'),s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 640 340');box.append(s);$('plots').append(box);
+const X=x=>logx?Math.log10(x):x,all=series.flatMap(q=>q.full);if(!all.length)return box;let x0=Math.min(...all.map(q=>X(q[0]))),x1=Math.max(...all.map(q=>X(q[0]))),y0=Math.min(...all.map(q=>q[1])),y1=Math.max(...all.map(q=>q[1]));
+const pad=()=>{const a=(x1-x0)*.03||1,b=(y1-y0)*.08||1;return[x0-a,x1+a,y0-b,y1+b]};let v=pad();
+const draw=()=>{const[a,b,c,e]=v,px=x=>60+(X(x)-a)/(b-a)*565,py=y=>295-(y-c)/(e-c)*270;let h='';
+for(let i=0;i<=5;i++){const x=a+(b-a)*i/5,y=c+(e-c)*i/5,gx=60+113*i,gy=295-54*i;h+=`<path d="M${gx} 25V295M60 ${gy}H625" stroke="#1c3244"/><text x="${gx}" y="310" text-anchor="middle">${fm(logx?10**x:x)}</text><text x="55" y="${gy+4}" text-anchor="end">${fm(y)}</text>`}
+h+=`<clipPath id="c"><rect x="60" y="25" width="565" height="270"/></clipPath><text x="342" y="332" text-anchor="middle">${xl}</text><text transform="translate(12 160) rotate(-90)" text-anchor="middle">${yl}</text><text x="60" y="15">${title} (simulated)</text>`;
+series.forEach((q,i)=>{h+=`<path clip-path="url(#c)" fill="none" stroke="${q.c}" stroke-width="1.8" ${q.dash?'stroke-dasharray="4 4"':''} d="${q.d.map((r,k)=>(k?'L':'M')+px(r[0]).toFixed(1)+' '+py(r[1]).toFixed(1)).join('')}"/><text x="${70}" y="${40+i*13}" style="fill:${q.c}">${q.n.replace(/[<&]/g,'')}</text>`});s.innerHTML=h};
+draw();s.onwheel=e=>{e.preventDefault();const k=e.deltaY>0?1.15:.87,cx=(v[0]+v[1])/2,cy=(v[2]+v[3])/2;v=[cx+(v[0]-cx)*k,cx+(v[1]-cx)*k,cy+(v[2]-cy)*k,cy+(v[3]-cy)*k];draw()};
+let at;s.onpointerdown=e=>{at=e;s.setPointerCapture(e.pointerId)};s.onpointerup=()=>at=0;s.onpointermove=e=>{if(!at)return;const w=s.clientWidth,dx=(e.clientX-at.clientX)/w*(v[1]-v[0])*1.13,dy=(e.clientY-at.clientY)/w*(v[3]-v[2])*2.37;v=[v[0]-dx,v[1]-dx,v[2]+dy,v[3]+dy];at=e;draw()};s.ondblclick=()=>{v=pad();draw()};
+const b=document.createElement('button');b.textContent='Download plot (SVG)';b.onclick=()=>save(title+'.svg',s.outerHTML.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" style="background:#08121a;fill:#8fa8bd"'));box.append(b);return box}
+const COL=['#f2b84b','#4fc3f7','#81d995','#f48fb1','#b39ddb','#ff8a65','#e6ee9c','#90a4ae'];
+function charts(list){$('plots').innerHTML='';const mk=(f,full)=>list.map((r,i)=>({n:r.label,c:COL[i%8],dash:r.ghost,d:f(r,r.n??r.d.length),full:f(r,r.d.length)}));
+const g=(a,b)=>mk((r,n)=>r.d.slice(0,n).map(q=>[q[a],q[b]])),E='Potential (V vs RHE)',J='Current density (mA/cm²)';
+if(tech=='EIS'){plot('Nyquist',"Z' (Ω)","-Z'' (Ω)",g(1,2));plot('Bode magnitude','Frequency (Hz)','|Z| (Ω)',mk((r,n)=>r.d.slice(0,n).map(q=>[q[0],Math.hypot(q[1],q[2])])),1);plot('Bode phase','Frequency (Hz)','−Phase (°)',mk((r,n)=>r.d.slice(0,n).map(q=>[q[0],Math.atan2(q[2],q[1])*180/Math.PI])),1)}
+else if(tech=='CP')plot('Chronopotentiometry','Time (s)',E,g(0,1));else if(tech=='CA')plot('Chronoamperometry','Time (s)',J,g(0,1));
+else{plot(tech=='CV'?'Cyclic voltammogram':'Polarization curve',E,J,g(0,1));if(tech=='LSV')plot('Tafel plot','log₁₀ |j / mA cm⁻²|','η (mV)',mk(r=>r.tc))}}
+const label=()=>p.cat=='Custom'?p.name:p.cat;
+const shown=()=>runs.filter(r=>r.show&&r.tech==tech&&r.mode==mode);
+function warnings(){const w=[],a=EL[p.el];if(p.pH<7&&C[p.cat].k=='tm')w.push('This catalyst or an oxide of it may dissolve in acid.');if(p.pH<7&&(p.sub=='Nickel Foam'||p.ref=='Hg/HgO'))w.push('Nickel foam corrodes and Hg/HgO is unsuitable in acid.');if(p.ce=='Platinum wire'&&mode=='HER')w.push('A Pt counter electrode can dissolve and redeposit Pt on the working electrode.');if(p.ir>90)w.push('Above 90% iR compensation a real potentiostat may oscillate.');if(tech=='EIS'&&p.EISamp>20)w.push('AC amplitude above 20 mV breaks the linearity assumption.');if(tech=='LSV'&&p.LSVsr>10)w.push('Fast scans add capacitive current; use 1–5 mV/s for kinetics.');return w}
+function bad(){if(p.A<=0||p.load<=0||p.conc<=0||p.Cs<=0||p.T<0||p.T>95||p.pH<-1||p.pH>16)return'Check area, loading, concentration and capacitance (above 0), temperature (0–95 °C) and pH (−1 to 16).';if(C[p.cat]==C.Custom&&(p.j0H<=0||p.j0O<=0||p.bH<=0||p.bO<=0))return'Custom j0 and Tafel values must be above 0.';if(tech=='LSV'&&(mode=='HER'?p.LSVf>=p.LSVs:p.LSVf<=p.LSVs))return'For '+mode+', the end potential must be '+(mode=='HER'?'below':'above')+' the start.';return''}
+function preview(){if(live)finish('stopped');const b=bad();$('warn').textContent=b||warnings().join(' ');if(b)return;const g=simulate(p.cat);charts([...shown(),{...g,label:'Preview: '+label(),ghost:1}])}
+function start(){if(live)finish('stopped');if(bad())return preview();const r={...simulate(p.cat),id:++id,tech,mode,n:2,show:1,time:new Date().toLocaleString(),set:{...p},label:'#'+id+' '+label()};live=r;$('pause').textContent='Pause';const others=shown();let last=0;
+const tick=t=>{if(live!=r)return;if(!r.hold&&t-last>60){last=t;r.n=Math.min(r.d.length,r.n+Math.ceil(r.d.length/70));charts([...others,r]);const q=r.d[r.n-1];$('status').textContent='Running: '+q.map(fm).join(' | ')+(tech=='EIS'?' (Hz, Z′, −Z″)':tech=='CP'?' (s, V)':tech=='CA'?' (s, mA/cm²)':' (V, mA/cm², s)');if(r.n==r.d.length)return finish('complete')}r.raf=requestAnimationFrame(tick)};r.raf=requestAnimationFrame(tick)}
+function finish(state){const r=live;if(!r)return;live=null;cancelAnimationFrame(r.raf);r.d=r.d.slice(0,r.n);r.state=state;if(state!="complete")r.tc=[];delete r.n;if(state!='complete')r.R={'Stopped early':NaN};runs.push(r);$('status').textContent='Run '+r.id+' '+state+'. Playback is accelerated.';results(r);history();charts(shown())}
+function table(rows,head){const t=document.createElement('table');[head,...rows].filter(Boolean).forEach(r=>{const tr=t.insertRow();r.forEach(c=>{const d=tr.insertCell();c instanceof Node?d.append(c):d.textContent=c})});return t}
+function results(r){const s=r.set,v=REF[s.ref]+(s.ref=='Custom'?s.eref-.2:0),off=s.ref=='RHE'?0:v+1.984e-4*(s.T+273.15)*s.pH;
+$('res').replaceChildren(document.createTextNode(r.label+', '+r.mode+' '+r.tech),table(O(r.R).map(k=>[k,k=='Stopped early'?'no analysis':fm(r.R[k])])),Object.assign(document.createElement('small'),{textContent:'E(RHE) = E('+s.ref+') + '+off.toFixed(3)+' V at pH '+s.pH+'. η is relative to '+(r.mode=='HER'?'0':r.m.er.toFixed(3))+' V vs RHE. Current is per geometric area. η values include uncompensated iR ('+(100-s.ir)+'% remaining).'}))}
+const btn=(t,f)=>Object.assign(document.createElement('button'),{textContent:t,onclick:f});
+let dl=null;window.claude?.use?.('downloads').then(x=>dl=x);
+async function save(name,data){name=name.replace(/[^\w.-]+/g,'_');try{if(dl)await dl.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()}}catch(e){$('status').textContent='File was not saved.'}}
+const csv=a=>a.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""').replace(/^([=+@])/,"'$1")+'"').join(',')).join('\n');
+const HD={CV:['E_V_RHE','j_mA_cm2','t_s'],LSV:['E_V_RHE','j_mA_cm2','t_s'],EIS:['f_Hz','Zreal_ohm','minusZimag_ohm'],CP:['t_s','E_V_RHE'],CA:['t_s','j_mA_cm2']};
+function history(){$('hist').replaceChildren(table(runs.map(r=>{const c=document.createElement('input');c.type='checkbox';c.checked=r.show;c.onchange=()=>{r.show=c.checked;preview()};const a=document.createElement('span');a.append(btn('View',()=>{tech=r.tech;mode=r.mode;ui();charts([r]);results(r)}),btn('CSV',()=>save('run'+r.id+'_'+r.tech+'.csv',csv([['SIMULATED DATA'],HD[r.tech],...r.d]))),btn('Delete',()=>{runs=runs.filter(x=>x!=r);history();preview()}));return[c,r.label,r.mode+' '+r.tech,r.set.el+', '+r.set.T+' °C',r.time,a]}),['Overlay','Run','Method','Conditions','Date','']))}
+$('sum').onclick=()=>save('summary.csv',csv([['SIMULATED DATA'],['id','date','catalyst','substrate','electrolyte','mode','technique','scan_mV_s','potential_range_V','T_C','state','results'],...runs.map(r=>{const s=r.set;return[r.id,r.time,r.label,s.sub,s.el,r.mode,r.tech,s[r.tech+'sr']??'',r.tech=='LSV'?s.LSVs+' to '+s.LSVf:r.tech=='CV'?[s.CVe1,s.CVev,s.CVe2].join(' / '):'',s.T,r.state,O(r.R).map(k=>k+'='+fm(r.R[k])).join('; ')]})]));
+O(C).forEach(n=>{const l=document.createElement('label');l.style.display='inline-flex';l.style.marginRight='10px';const c=document.createElement('input');c.type='checkbox';c.value=n;c.checked=['Pt','Pt-NiO','Ni-Mo','MoS2','NiFe LDH','RuO2'].includes(n);l.append(c,n);$('pick').append(l)});
+$('cmp').onclick=()=>{if(live)finish('stopped');const names=[...$('pick').querySelectorAll(':checked')].map(c=>c.value);if(!names.length||bad())return;const keepT=tech,keepM=mode,rows={};
+for(const m of['HER','OER']){mode=m;const k=['LSVs','LSVf','LSVdir','EISdc'],old=k.map(x=>p[x]);Object.assign(p,{LSVs:m=='HER'?0:1.23,LSVf:m=='HER'?-.8:2.3,LSVdir:'Forward',EISdc:m=='HER'?-.1:1.55});
+names.forEach(n=>{const l=simulate(n,'LSV').R,z=simulate(n,'EIS').R;(rows[n]??=[n]).push(fm(l['η10 (mV)']),fm(l['Tafel slope, 1–10 mA/cm² (mV/dec)']),fm(z['Rct, fitted (Ω)']),fm(model(n).drift))});k.forEach((x,i)=>p[x]=old[i])}
+mode=keepM;tech=keepT;charts(names.map(n=>({...simulate(n),label:n})));const d=document.createElement('div');d.className='sc';d.append(table(Object.values(rows),['Catalyst',...['HER','OER'].flatMap(m=>[m+' η10 mV',m+' Tafel',m+' Rct Ω',m+' drift mV/h'])]));
+const best=i=>names.filter(n=>isFinite(+rows[n][i])).sort((a,b)=>rows[a][i]-rows[b][i])[0]||'none';$('cmpOut').replaceChildren(d,Object.assign(document.createElement('p'),{textContent:'Within this model, lowest η10 is '+best(1)+' for HER and '+best(5)+' for OER. This ranking follows the assumed parameters and is not experimental evidence.'}))};
+function ui(){const bar=(el,list,cur,f)=>{el.replaceChildren(...list.map(x=>{const b=btn(x,()=>f(x));if(x==cur)b.className='on';return b}))};
+bar($('tabs'),O(TP),tech,x=>{tech=x;ui()});bar($('modes'),['HER','OER'],mode,x=>{mode=x;modeDefaults();ui()});fields($('params'),TP[tech],tech);fields($('cell'),CELL,'');
+$('path').innerHTML=mode=='HER'?'<p><b>Volmer:</b> H₂O + e⁻ + * → H* + OH⁻<br><b>Heyrovsky:</b> H* + H₂O + e⁻ → H₂ + OH⁻ + *<br><b>Tafel:</b> 2H* → H₂ + 2*</p><small>Alkaline forms; in acid H⁺ is the proton source. Rough guide to the limiting step: about 120 mV/dec Volmer, 40 Heyrovsky, 30 Tafel.</small>':'<p><b>Overall:</b> 4OH⁻ → O₂ + 2H₂O + 4e⁻</p><p>* + OH⁻ → *OH + e⁻<br>*OH + OH⁻ → *O + H₂O + e⁻<br>*O + OH⁻ → *OOH + e⁻<br>*OOH + OH⁻ → * + O₂ + H₂O + e⁻</p><small>In acid: 2H₂O → O₂ + 4H⁺ + 4e⁻.</small>';preview()}
+$('start').onclick=start;$('stop').onclick=()=>finish('stopped');$('pause').onclick=()=>{if(!live)return;live.hold=!live.hold;$('pause').textContent=live.hold?'Resume':'Pause'};
+$('clear').onclick=()=>{if(live)finish('stopped');runs.forEach(r=>r.show=0);history();$('res').textContent='';preview()};
+$('reset').onclick=()=>{if(live)finish('stopped');defs();mode='HER';tech='LSV';modeDefaults();ui()};
+defs();modeDefaults();history();ui();
+</script></body></html>

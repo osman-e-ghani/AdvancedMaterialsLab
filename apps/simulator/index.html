@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Water splitting simulator</title>
+<meta name="claude:search" content="Interactive 3D simulation of photocatalytic water splitting on a semiconductor nanofiber. Choose one of eight semiconductors and a light wavelength, then watch photons create electrons and holes, see them recombine or reach the surface, and step through the hydrogen and oxygen reactions atom by atom. Dark teal water scene beside a live 3D band diagram. Also: photocatalysis animation, band gap explorer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06262b;--deep:#041b1f;--up:#0c383f;--line:#2a5a61;--ink:#eefaf8;--soft:#a9cbca;--e:#62c4ff;--h:#ff5fa8;--hot:#ffd9a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+.w{max-width:1280px;margin:auto;padding-inline:max(16px,2.5vw)}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,42px)}h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:20px}
+p{margin:0;max-width:68ch}a{color:var(--e)}
+header{padding-block:18px 12px}header p{color:var(--soft);margin-top:6px}
+button,select{font:600 16px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--ink);background:var(--up);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#mats{padding-block:4px 10px}#mats button{display:flex;gap:8px;align-items:center;padding-inline:11px}
+#mats i{width:14px;height:14px;border-radius:50%;border:1px solid #0006}
+#mats small{font-size:14px;font-weight:500;opacity:.8}
+#stage{position:relative;height:clamp(420px,60vh,620px);background:var(--deep);overflow:hidden;touch-action:pan-y;cursor:grab}
+#stage:active{cursor:grabbing}#stage canvas{display:block;position:absolute;inset:0}
+#labels span{position:absolute;left:0;top:0;font:600 14px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;white-space:nowrap;pointer-events:none;background:#041b1fb8;border-radius:4px;padding:2px 6px}
+#zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}#zoom button{width:44px;padding:0;background:#0c383fcc}
+#wait{position:absolute;inset:0;display:grid;place-content:center;padding:24px;text-align:center;color:var(--soft)}
+#story{background:var(--up);padding-block:14px}#story[hidden]{display:none}
+#story .in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 22px;align-items:start}
+#cap{min-height:6em}#cap b{font:600 20px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;display:block;margin-bottom:3px}
+#cap em{font-style:normal;color:var(--hot);font-weight:600}
+#cap code{font:600 17px/1.4 Barlow,sans-serif;display:block;color:var(--hot)}
+.tally{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);margin:0}
+.tally div{background:var(--bg);padding:10px 12px}.tally dt{color:var(--soft);font-size:14px;line-height:1.25}
+.tally dd{margin:0;font:700 28px/1.1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#ctl{padding-block:16px 34px}
+label{display:block;font-weight:600}label output{float:right;color:var(--soft);font-weight:500}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--deep)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--deep)}
+#spec{position:relative;padding-bottom:26px}
+#nm::-webkit-slider-runnable-track{height:26px;margin:0;background:var(--sp)}#nm::-moz-range-track{height:26px;background:var(--sp)}
+#nm::-webkit-slider-thumb{width:16px;height:40px;border-radius:5px;margin-top:-7px}#nm::-moz-range-thumb{width:12px;height:34px;border-radius:5px}
+#edge{position:absolute;bottom:0;font-size:14px;color:var(--soft);transform:translateX(-50%);white-space:nowrap}
+#edge::before{content:"";position:absolute;left:50%;bottom:22px;height:34px;border-left:2px dashed var(--ink);pointer-events:none}
+#verdict{font-size:18px;margin:12px 0 18px;min-height:3em}
+.knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 28px;align-items:end}select{width:100%;margin-top:6px}
+section{padding-block:clamp(30px,4vw,54px)}
+.a{background:#0a3239}.b{background:var(--deep)}
+#info{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px 48px}
+#facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 20px;margin:16px 0}#facts dt{color:var(--soft)}#facts dd{margin:0;font-weight:500}
+#levels{display:block;width:100%;height:400px}#levels text{font:600 14px "Barlow Semi Condensed",sans-serif;fill:var(--ink)}#levels g[role=button]{cursor:pointer}
+.t{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:4px 20px;align-items:center;padding-block:9px;border-top:1px solid var(--line)}
+.t small{display:block;color:var(--soft);font-size:14px}.t div:last-child{height:26px;position:relative}
+.t i{position:absolute;inset-block:3px;border-radius:3px}
+.ax{border:0}.ax span{position:absolute;transform:translateX(-50%);font-size:14px;color:var(--soft)}.ax span:first-child{transform:none}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px 48px;margin-top:16px}.notes p+p{margin-top:10px}ul{margin:0;padding-left:1.1em}
+@media(max-width:820px){#info,#story .in{grid-template-columns:minmax(0,1fr)}.tally{grid-template-columns:repeat(3,minmax(0,1fr))}#stage.split{height:680px}}
+@media(max-width:560px){.t{grid-template-columns:minmax(0,1fr)}#mats button{padding-inline:9px}#mats small{display:none}}
+</style></head><body>
+<header class="w"><h1>Photocatalytic water splitting, live</h1><p>Light strikes a semiconductor nanofiber in water. Pick a material and a wavelength, then follow the electrons and holes.</p></header>
+<div class="w"><div class="row" id="mats" role="group" aria-label="Semiconductor"></div>
+<div class="row" id="views" role="group" aria-label="View" style="padding-bottom:12px"></div></div>
+<div id="stage" class="split"><div id="wait">Loading the 3D scene…</div><div id="labels" aria-hidden="true"></div>
+<div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div>
+<div id="story" hidden><div class="w in"><div><div class="row" id="opts" style="margin-bottom:8px"></div><div class="row"><button id="prev">Back</button><button id="next">Next step</button></div></div><div id="cap" aria-live="polite"></div></div></div>
+<dl class="tally" id="tally"></dl>
+<div class="w" id="ctl">
+<div id="spec"><label for="nm">Wavelength <output id="nmo"></output></label><input type="range" id="nm" min="250" max="750" value="365"><span id="edge"></span></div>
+<p id="verdict" aria-live="polite"></p>
+<div class="knobs">
+<div><label for="flux">Light intensity <output id="fluxo"></output></label><input type="range" id="flux" min="1" max="10" value="4"></div>
+<div><label for="def">Crystal defects (traps) <output id="defo"></output></label><input type="range" id="def" min="0" max="10" value="3"></div>
+<div><label for="spd">Speed <output id="spdo"></output></label><input type="range" id="spd" min="0.25" max="2" step="0.25" value="1"></div>
+<div><label for="sac">Added reagent</label><select id="sac"><option value="none">Pure water</option><option value="meoh">Methanol, takes holes</option><option value="ag">Silver ions, take electrons</option></select></div>
+<div class="row"><button id="cocat" aria-pressed="true">Cocatalysts</button><button id="play">Pause</button><button id="reset">Reset</button></div>
+</div></div>
+<section class="a"><div class="w" id="info"><div><h2>Which materials can split water?</h2><p style="margin:10px 0 14px;color:var(--soft)">The top of each bar is where electrons sit, the bottom is where holes sit. To split water unaided, the bar must span both dashed lines. Select a bar to load it.</p><svg id="levels" role="group" aria-label="Band edges of eight semiconductors in volts against the normal hydrogen electrode"></svg></div><div id="mat" aria-live="polite"></div></div></section>
+<section class="b"><div class="w"><h2>Recombination wins because water is slow</h2><p style="margin:10px 0 18px;color:var(--soft)">Measured ranges for TiO₂, on a scale where each mark is a thousand times longer than the last.</p><div id="times"></div></div></section>
+<section class="a"><div class="w"><h2>What is real here and what is schematic</h2><div class="notes">
+<div><p>The band gaps, band edges, photon energies, electron counts and reaction steps follow the literature. Band edges are typical values against NHE at pH 0. Reports differ by about 0.2 V or more, and both edges move by about 0.059 V per pH unit for most oxides.</p><p>Diffusion speeds, absorption depths and reaction chances were tuned so that you can see them. Use the counters to compare conditions, not to predict a real yield. Sizes and times are not to scale.</p></div>
+<div><h3 style="margin-bottom:8px">Sources</h3><ul>
+<li><a href="https://pubs.rsc.org/en/content/articlehtml/2016/nh/c5nh00098j">Hematite review with band edges and hole diffusion lengths for Fe₂O₃, TiO₂, WO₃ and BiVO₄</a></li>
+<li><a href="https://pubs.rsc.org/en/content/articlepdf/2015/cy/c5cy00379b">g-C₃N₄ and WO₃ band edges</a></li>
+<li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6274578/">Water splitting review with band gaps</a></li>
+<li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8036967/">Carrier trapping and lifetimes in TiO₂</a></li>
+<li><a href="https://pubs.rsc.org/en/content/articlehtml/2022/cs/d1cs01164b">Transient absorption review of photocatalysts</a></li></ul>
+<p style="margin-top:10px">The edges for anatase TiO₂, SrTiO₃, ZnO and CdS are commonly quoted textbook values. They, the reaction steps and the SrTiO₃ efficiency note are general knowledge, not taken from these papers.</p></div></div></div></section>
+<script src="three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),R=Math.random;
+const gs=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(6.283*R());
+// cb, vb: V vs NHE, pH 0. dh: relative hole mobility on screen. ox: relative chance that a hole oxidizes water.
+const M=[
+{k:'TiO2',n:'TiO₂',f:'Titanium dioxide (anatase)',c:'#e9eef0',m:'#b9c3cc',a:'#e5534b',eg:3.2,cb:-.2,vb:3,d:0,dh:.6,ox:1,orb:'O 2p to Ti 3d',L:'About 10 nm (rutile)',good:'Stable, cheap, and its band edges span both water reactions.',bad:'It absorbs only UV light, a few percent of sunlight.'},
+{k:'SrTiO3',n:'SrTiO₃',f:'Strontium titanate (perovskite)',c:'#dfe3f2',m:'#9fb0d8',a:'#e5534b',eg:3.2,cb:-.4,vb:2.8,d:0,dh:.8,ox:1,orb:'O 2p to Ti 3d',good:'Its electrons sit higher than those of TiO₂, so they drive hydrogen evolution harder. Aluminum-doped crystals with separate cocatalysts split water with near-unity quantum efficiency in the near UV.',bad:'It absorbs only UV light.'},
+{k:'ZnO',n:'ZnO',f:'Zinc oxide (wurtzite)',c:'#f3f1e6',m:'#a3adc9',a:'#e5534b',eg:3.3,cb:-.3,vb:3,d:1,dh:.8,ox:.6,cor:.5,corT:'ZnO + 2h⁺ → Zn²⁺ + ½O₂',orb:'O 2p to Zn 4s',good:'Direct gap and fast electrons. It is easy to electrospin into nanofibers.',bad:'Holes slowly dissolve the crystal itself (photocorrosion), and it needs UV light.'},
+{k:'C3N4',n:'g-C₃N₄',f:'Graphitic carbon nitride',c:'#efe08a',m:'#8f9a9c',a:'#5a78e0',eg:2.7,cb:-1.1,vb:1.6,d:0,dh:.45,ox:.45,orb:'N 2p to C 2p',good:'Metal-free, absorbs violet and blue light, and has very energetic electrons.',bad:'Its holes are only 0.37 V past the oxygen level, so water oxidation is slow, and recombination is fast.'},
+{k:'CdS',n:'CdS',f:'Cadmium sulfide',c:'#f5a81c',m:'#d9b36a',a:'#f2dc3c',eg:2.4,cb:-.5,vb:1.9,d:1,dh:.7,ox:0,cor:1,corT:'CdS + 2h⁺ → Cd²⁺ + S',orb:'S 3p to Cd 5s',good:'Strong visible absorption up to about 517 nm, and good hydrogen evolution when a reagent takes the holes.',bad:'Holes oxidize its own sulfide before they oxidize water. It also contains toxic cadmium.'},
+{k:'WO3',n:'WO₃',f:'Tungsten trioxide',c:'#e6e04a',m:'#7f93b8',a:'#e5534b',eg:2.8,cb:.4,vb:3.2,d:0,dh:1,ox:1,orb:'O 2p to W 5d',L:'About 150 nm',good:'Very strong holes for oxygen evolution, stable in acid, and long hole travel.',bad:'Its electrons sit below the hydrogen level and cannot make H₂ without a bias or a second semiconductor.'},
+{k:'BiVO4',n:'BiVO₄',f:'Bismuth vanadate (monoclinic)',c:'#f7cf16',m:'#b98ad0',a:'#e5534b',eg:2.4,cb:.46,vb:2.86,d:0,dh:.85,ox:1,orb:'O 2p with Bi 6s to V 3d',L:'About 60 to 100 nm',good:'One of the best visible-light materials for oxygen evolution.',bad:'Its electrons sit below the hydrogen level, and electron transport is slow.'},
+{k:'Fe2O3',n:'Fe₂O₃',f:'Iron oxide (hematite)',c:'#b5432b',m:'#cf7a4a',a:'#f08a80',eg:2.1,cb:.45,vb:2.55,d:0,dh:.15,ox:.8,orb:'O 2p and Fe 3d to Fe 3d',L:'About 2 to 4 nm',good:'Abundant, stable, and absorbs visible light up to about 590 nm.',bad:'Holes travel only a few nanometres before they recombine, and its electrons cannot make H₂.'}];
+const S={mat:0,nm:365,flux:4,def:3,spd:1,sac:'none',co:true,view:'live',play:!matchMedia('(prefers-reduced-motion:reduce)').matches,fate:'sep',half:'ox',u:0};
+const m=()=>M[S.mat],hv=()=>1240/S.nm,canH=()=>m().cb<0,ok=()=>hv()>=m().eg;
+function rgb(n){let r=0,g=0,b=0;if(n<440){r=(440-Math.max(n,380))/60;b=1}else if(n<490){g=(n-440)/50;b=1}else if(n<510){g=1;b=(510-n)/20}else if(n<580){r=(n-510)/70;g=1}else if(n<645){r=1;g=(645-n)/65}else r=1;return[r,g,b].map(v=>Math.round(255*(.18+.82*v)))}
+const css=n=>`rgb(${rgb(n)})`;
+
+/* ---------- page text ---------- */
+$('mats').innerHTML=M.map((x,i)=>`<button data-i="${i}"><i style="background:${x.c}"></i>${x.n}<small>${x.eg.toFixed(1)} eV</small></button>`).join('');
+$('views').innerHTML=[['live','Whole nanofiber'],['one','Follow one photon'],['redox','Reactions, atom by atom']].map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');
+$('nm').style.setProperty('--sp','linear-gradient(90deg,'+[...Array(26)].map((_,i)=>css(250+i*20)).join()+')');
+const V=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+' V';
+function levels(){const el=$('levels'),W=el.clientWidth,H=400,l=6,cw=(W-l*2)/8,y=e=>34+(e+1.4)*66;let s='';
+ M.forEach((x,i)=>{const cx=l+cw*(i+.5),bw=Math.min(cw*.62,56),on=i===S.mat;
+ s+=`<g role="button" tabindex="0" data-i="${i}" aria-label="${x.f}, from ${V(x.cb)} to ${V(x.vb)}"><rect x="${cx-cw/2}" y="0" width="${cw}" height="${H}" fill="${on?'#15505a':'transparent'}"/><rect x="${cx-bw/2}" y="${y(x.cb)}" width="${bw}" height="${y(x.vb)-y(x.cb)}" rx="3" fill="${x.c}"/><text x="${cx}" y="${y(x.cb)-6}" text-anchor="middle">${x.cb<0?'−':'+'}${Math.abs(x.cb).toFixed(2)}</text><text x="${cx}" y="${y(x.vb)+17}" text-anchor="middle">+${x.vb.toFixed(2)}</text><text x="${cx}" y="${H-8}" text-anchor="middle" style="font-size:${W<420?13:15}px">${x.n}</text></g>`});
+ for(const[e,t]of[[0,'H⁺/H₂, 0 V'],[1.23,'O₂/H₂O, +1.23 V']])s+=`<g pointer-events="none"><line x1="0" x2="${W}" y1="${y(e)}" y2="${y(e)}" stroke="#041b1f" stroke-width="4"/><line x1="0" x2="${W}" y1="${y(e)}" y2="${y(e)}" stroke="#eefaf8" stroke-width="2" stroke-dasharray="6 5"/><rect x="0" y="${y(e)+4}" width="${t.length*6.6+8}" height="19" fill="#041b1f"/><text x="4" y="${y(e)+18}">${t}</text></g>`;
+ el.innerHTML=s}
+function matInfo(){const x=m();$('mat').innerHTML=`<h2>${x.n}</h2><p style="color:var(--soft)">${x.f}</p><dl id="facts"><dt>Band gap</dt><dd>${x.eg.toFixed(1)} eV, ${x.d?'direct':'indirect'}</dd><dt>Absorbs</dt><dd>Below about ${Math.round(1240/x.eg)} nm</dd><dt>Electrons at</dt><dd>${V(x.cb)}</dd><dt>Holes at</dt><dd>${V(x.vb)}</dd><dt>Transition</dt><dd>${x.orb}</dd>${x.L?`<dt>Hole travel</dt><dd>${x.L}</dd>`:''}<dt>Makes H₂</dt><dd>${x.cb<0?'Yes, by '+(-x.cb).toFixed(2)+' V':'No, short by '+x.cb.toFixed(2)+' V'}</dd><dt>Makes O₂</dt><dd>${x.k==='CdS'?'Allowed by '+(x.vb-1.23).toFixed(2)+' V, but it corrodes first':'Yes, by '+(x.vb-1.23).toFixed(2)+' V'}</dd></dl><p>${x.good}</p><p style="margin-top:8px">${x.bad}</p>`}
+const TT=[['Absorption','Light lifts an electron','#c7a6ff',-15,-14.3],['Trapping','50 fs to about 1 ns','#ffd9a0',-13.3,-9],['Fast recombination','Over half the pairs within 30 ps','#ff8a6b',-12,-10.5],['Lifetime of trapped electrons','Hundreds of ps to tens of µs','#62c4ff',-9.6,-4.6],['Holes oxidize water','Needs holes that last up to about a second','#ff5fa8',-3,0]],tp=v=>(v+15)/16*100;
+$('times').innerHTML=TT.map(t=>`<div class="t"><div><b>${t[0]}</b><small>${t[1]}</small></div><div><i style="background:${t[2]};left:${tp(t[3])}%;width:${tp(t[4])-tp(t[3])}%"></i></div></div>`).join('')+`<div class="t ax"><div></div><div>${[['1 fs',-15],['1 ps',-12],['1 ns',-9],['1 µs',-6],['1 ms',-3],['1 s',0]].map(a=>`<span style="left:${tp(a[1])}%">${a[0]}</span>`).join('')}</div></div>`;
+
+const N={ph:0,ab:0,rec:0,e:0,h:0,oe:0,oh:0,cor:0};
+function tally(){const oth=S.sac==='ag'?['Silver atoms formed',N.oe]:S.sac==='meoh'?['Holes taken by methanol',N.oh]:m().cor?['Holes lost to corrosion',N.cor]:['Electrons + holes now',C.length];
+ const d=[['Photons in',N.ph],['Absorbed',N.ab],['Pairs recombined',N.rec],['H₂ made (2 e⁻ each)',N.e>>1],['O₂ made (4 h⁺ each)',N.h>>2],oth];
+ $('tally').innerHTML=d.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}
+function ui(){const x=m(),E=hv(),ed=1240/x.eg;
+ document.querySelectorAll('#mats button').forEach((b,i)=>b.setAttribute('aria-pressed',i===S.mat));
+ document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view));
+ for(const k of['nm','flux','def','spd','sac'])$(k).value=S[k];
+ $('nmo').textContent=`${S.nm} nm, ${E.toFixed(2)} eV${S.nm<380?' (UV, drawn violet)':''}`;
+ $('fluxo').textContent=S.flux+' photons/s';$('defo').textContent=S.def||'none';$('spdo').textContent=S.spd+'×';
+ $('edge').textContent=`${x.n} absorbs to ${Math.round(ed)} nm`;const f=(ed-250)/500;$('edge').style.left=`calc(8px + ${f*100}% - ${f*16}px)`;
+ $('cocat').setAttribute('aria-pressed',S.co);$('cocat').textContent=S.co?'Cocatalysts on':'Cocatalysts off';$('play').textContent=S.play?'Pause':'Play';
+ let t=ok()?`A ${S.nm} nm photon carries ${E.toFixed(2)} eV, enough to cross the ${x.eg.toFixed(1)} eV gap of ${x.n}. The spare ${(E-x.eg).toFixed(2)} eV turns into heat.`:`A ${S.nm} nm photon carries ${E.toFixed(2)} eV, less than the ${x.eg.toFixed(1)} eV gap of ${x.n}. It passes straight through and nothing reacts.`;
+ if(ok()){if(!canH()&&S.sac!=='ag')t+=' Its electrons are too weak to make H₂, so they pile up and recombine. Try silver ions to see O₂ form.';
+ else if(x.k==='CdS'&&S.sac==='none')t+=' Its holes attack the crystal instead of water. Try methanol to protect it.';
+ else if(S.sac==='meoh')t+=canH()?' Methanol takes the holes, so H₂ forms but O₂ does not.':'';
+ else if(S.sac==='ag')t+=x.ox?' Silver ions take the electrons, so O₂ forms but H₂ does not.':' Silver ions take the electrons, but the holes still attack the crystal.'}
+ $('verdict').textContent=t;$('story').hidden=S.view==='live';$('stage').classList.toggle('split',S.view==='live');$('tally').hidden=S.view!=='live';$('tally').style.display=S.view==='live'?'':'none';
+ levels();matInfo();tally();if(S.view!=='live')story()}
+
+/* ---------- live model ---------- */
+const FR=2.4,LX=6,C=[],P=[],FX=[],G=[],traps=[];let spawn=0,emitN=0;
+const sitesE=[[3.7,FR],[4.3,-FR]],sitesH=[[-3.7,FR],[-4.3,-FR]];
+function mkTraps(){traps.length=0;for(let i=0;i<S.def;i++)traps.push({x:((i*.618+.13)%1-.5)*8,y:((i*.382+.31)%1-.5)*3.8,b:null})}
+function reset(){for(const c of C)kill(c);for(const p of P)scF.remove(p.o);for(const g of G)scF.remove(g.o);for(const f of FX)f.o.parent.remove(f.o);C.length=P.length=FX.length=G.length=0;for(const k in N)N[k]=0;mkTraps();syncTraps();spawn=0}
+function kill(c){scF.remove(c.a);scB.remove(c.b)}
+function addC(q,x,y,z,ex,id){const c={q,x,y,z,ex,id,age:0,st:'free',a:carrier(q),b:carrier(q),s:R()<.7?0:1};scF.add(c.a);scB.add(c.b);C.push(c);return c}
+function absorb(p){N.ab++;const ex=hv()-m().eg,z=.25+R()*.3,id=N.ab,e=addC(-1,p.x+.15,p.y,z,ex*.6,id),h=addC(1,p.x-.15,p.y,z,ex*.4,id);e.mate=h;h.mate=e;flash(scF,p.x,p.y,z,rgb(S.nm),1);}
+function flash(sc,x,y,z,c,s){const o=new THREE.Sprite(new THREE.SpriteMaterial({map:TX.ring,color:new THREE.Color(...c.map(v=>v/255)),transparent:true,depthTest:false}));o.position.set(x,y,z+.2);sc.add(o);FX.push({o,t:0,s})}
+function gas(k,x,y){const o=molecule(k);o.position.set(x,y,.6);scF.add(o);G.push({o,t:0,up:y>0?1:-.4,k})}
+function take(c){const net=N.h+N.oh+N.cor-N.e-N.oe; // charge balance: neither half can run far ahead of the other
+ if(c.q<0){if(net<-2)return 0;if(S.sac==='ag')return N.oe++,'ag';if(!canH()||R()>(S.co?1:.12))return 0;N.e++;if(N.e%2===0)gas('H2',c.x,c.y);return'h2'}
+ if(net>2)return 0;if(S.sac==='meoh')return N.oh++,'me';if(m().cor&&R()<m().cor)return N.cor++,'cor';if(R()>m().ox*(S.co?1:.3))return 0;N.h++;if(N.h%4===0)gas('O2',c.x,c.y);return'o2'}
+const blocked=c=>c.q<0&&!canH()&&S.sac!=='ag';
+function tick(dt){spawn+=dt*S.flux;while(spawn>1){spawn--;if(C.length<70){N.ph++;const x=(R()-.5)*6,E=hv()-m().eg;let y=-99;if(E>=0){const a=m().d?2.6*Math.sqrt(E+.01):2.2*(E+.06),d=-Math.log(1-R())/a;if(d<2*FR-.2)y=FR-.1-d}const o=new THREE.Mesh(waveG,waveM);scF.add(o);P.push({x,y:6.2,to:y,o})}}
+ for(let i=P.length;i--;){const p=P[i];p.y-=dt*5.5;p.o.position.set(p.x,p.y+.7,.4);if(p.y<=p.to){absorb(p);scF.remove(p.o);P.splice(i,1)}else if(p.y<-7){scF.remove(p.o);P.splice(i,1)}}
+ for(const t of traps)if(t.b&&(t.b.dead||t.b.st!=='trap'))t.b=null;
+ for(const c of C){c.age+=dt;c.ex*=Math.exp(-dt*2.2);
+  if(c.st==='free'){const D=c.q<0?.7:.7*m().dh,s=(c.q<0?sitesE:sitesH)[c.s],bl=blocked(c);let tx=s[0],ty=s[1],v=(S.co?1.25:.45)*(c.q<0?1:.1+.9*m().dh);
+   if(bl||c.wait>3){const o=C.filter(o=>o.q!==c.q&&o.st!=='go'&&o.st!=='rec').sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];if(o){tx=o.x;ty=o.y;v=.7}}
+   const dx=tx-c.x,dy=ty-c.y,r=Math.hypot(dx,dy)||1,k=Math.sqrt(2*D*dt);
+   c.x=clamp(c.x+dx/r*v*dt+gs()*k,-LX+.3,LX-.3);c.y=clamp(c.y+dy/r*v*dt+gs()*k,-FR+.12,FR-.12);
+   if(!bl&&Math.hypot(s[0]-c.x,s[1]-c.y)<.55&&R()<dt*5){const w=take(c);if(w){c.st='go';c.t=0;c.w=w;c.sx=s[0];c.sy=s[1];c.fx=c.x;c.fy=c.y}else c.wait=(c.wait||0)+1}
+   if(c.q<0&&c.st==='free'&&c.age>.7)for(const t of traps)if(!t.b&&Math.hypot(t.x-c.x,t.y-c.y)<.42){t.b=c;c.st='trap';c.x=t.x;c.y=t.y;break}}
+  else if(c.st==='trap'&&R()<dt*.12){c.st='free';c.age=0}}
+ for(const e of C)if(e.q<0&&e.age>.8&&(e.st==='free'||e.st==='trap'))for(const h of C)if(h.q>0&&h.st==='free'&&h.age>.8&&Math.hypot(e.x-h.x,e.y-h.y)<(e.st==='trap'?.75:.5)&&R()<dt*2.2){N.rec++;const rad=e.st==='free'&&R()<(m().d?.3:.04);for(const c of[e,h]){c.was=c.st;c.st='rec';c.t=0;c.fx=c.x;c.fy=c.y;c.gx=h.x;c.gy=h.y;c.rad=rad}break}
+ for(let i=C.length;i--;){const c=C[i];if(c.st!=='go'&&c.st!=='rec')continue;c.t+=dt/(c.st==='go'?.7:.5);if(c.t>=1){if(c.st==='go')flash(scF,c.sx,c.sy,.6,c.q<0?[98,196,255]:[255,95,168],.9);else if(c.q<0){const col=c.rad?rgb(1240/m().eg):[255,150,90];flash(scF,c.gx,c.gy,.4,col,c.rad?1.8:1.1);flash(scB,c.gx*BX,Y(m().vb),0,col,c.rad?1.8:1.1)}c.dead=1;kill(c);C.splice(i,1)}}
+ for(let i=G.length;i--;){const g=G[i];g.t+=dt;g.o.position.y+=dt*1.1*g.up;g.o.position.z+=dt*.25;g.o.rotation.z+=dt;g.o.rotation.y+=dt*.8;if(g.t>4){scF.remove(g.o);G.splice(i,1)}}
+ for(let i=FX.length;i--;){const f=FX[i];f.t+=dt*1.8;f.o.scale.setScalar(f.s*(.4+f.t*1.5));f.o.material.opacity=1-f.t;if(f.t>=1){f.o.parent.remove(f.o);f.o.material.dispose();FX.splice(i,1)}}
+}
+const LEV={h2:0,ag:.8,o2:1.23,me:.2,cor:.9};
+function place(){const x=m();for(const c of C){let X=c.x,Yy=c.y,E=c.q<0?x.cb-c.ex:x.vb+c.ex,bx=c.x*BX;const t=c.t?ease(clamp(c.t,0,1)):0;
+  if(c.age<.5&&c.q<0&&c.st==='free')E=mix(x.vb,E,ease(c.age/.5));
+  if(c.st==='trap')E=x.cb+.5;
+  if(c.st==='go'){X=mix(c.fx,c.sx,t);Yy=mix(c.fy,c.sy,t);bx=mix(c.fx*BX,c.q<0?4.1:-4.1,t);E=mix(c.q<0?x.cb:x.vb,LEV[c.w],t)}
+  if(c.st==='rec'){X=mix(c.fx,c.gx,t);Yy=mix(c.fy,c.gy,t);bx=X*BX;if(c.q<0)E=mix(c.was==='trap'?x.cb+.5:x.cb,x.vb,t)}
+  c.a.position.set(X,Yy,c.z);c.b.position.set(bx,Y(E),(c.id%5-2)*.3)}}
+
+/* ---------- 3D ---------- */
+const BX=.55,ES=1.45,Y=e=>-(e-1)*ES;
+let ren,scF,scB,scR,TX={},waveG,waveM,shell,atM,atA,pt,co,trapF,trapB,cbS,vbS,vbE,water,demo={},rx={},GEO={},MAT={},labels=[];
+const cams={F:{t:-.32,p:.36,r:15.5,w:14,c:[0,.35,0]},B:{t:.42,p:.2,r:15.5,w:11.5,c:[0,0,0]},O:{t:.3,p:.14,r:16,w:13.5,c:[0,0,0]},X:{t:.3,p:.25,r:10.8,w:10,c:[0,1.9,0]}};
+const tex=f=>{const c=document.createElement('canvas');c.width=c.height=128;f(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const std=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.05,...o});
+function carrier(q){const g=new THREE.Group();g.add(new THREE.Mesh(GEO.c,q<0?MAT.e:MAT.h));const s=new THREE.Sprite(q<0?MAT.em:MAT.hp);s.scale.setScalar(.62);g.add(s);return g}
+function molecule(k){const g=new THREE.Group(),A=k==='H2'?[MAT.H,.2,.17]:[MAT.O,.3,.28];for(const d of[-1,1]){const a=new THREE.Mesh(GEO.s,A[0]);a.scale.setScalar(A[1]);a.position.x=d*A[2];g.add(a)}return g}
+function wave(){const per=clamp(S.nm/365*.42,.28,.9),pts=[];for(let i=0;i<=90;i++){const s=i/90*2.4-1.2;pts.push(new THREE.Vector3(Math.sin(s*6.283/per)*.24*Math.exp(-(s*s)*2.2),s,0))}const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),150,.045,5);if(waveG)waveG.dispose();waveG=g;waveM.color.set(css(S.nm));for(const p of P)p.o.geometry=g;if(demo.ph)demo.ph.geometry=g}
+function lights(s){s.add(new THREE.HemisphereLight(0xdff6ff,0x12343a,.85));const d=new THREE.DirectionalLight(0xffffff,.85);d.position.set(3,8,7);s.add(d)}
+const box=(w,h,d,mt)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mt);
+function inst(g,mt,ps,s){const o=new THREE.InstancedMesh(g,mt,ps.length),a=new THREE.Matrix4();ps.forEach((p,i)=>{a.makeScale(s,s,s);a.setPosition(...p);o.setMatrixAt(i,a)});o.instanceMatrix.needsUpdate=true;return o}
+function syncTraps(){for(const o of trapF)scF.remove(o);for(const o of trapB)scB.remove(o);trapF=[];trapB=[];for(const t of traps){const a=new THREE.Mesh(GEO.trap,MAT.trap);a.position.set(t.x,t.y,.22);scF.add(a);trapF.push(a);const b=box(.42,.06,.5,MAT.trap);b.position.set(t.x*BX,Y(m().cb+.5),0);scB.add(b);trapB.push(b)}}
+function build(){
+ ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));$('stage').prepend(ren.domElement);
+ scF=new THREE.Scene();scB=new THREE.Scene();scR=new THREE.Scene();scF.background=new THREE.Color('#083a42');scB.background=new THREE.Color('#041b1f');scR.background=new THREE.Color('#083a42');scF.fog=new THREE.Fog('#083a42',17,34);[scF,scB,scR].forEach(lights);
+ GEO.s=new THREE.SphereGeometry(1,20,14);GEO.c=new THREE.SphereGeometry(.21,20,14);GEO.trap=new THREE.TorusGeometry(.3,.05,8,24);
+ const sg=(ch,col)=>tex(c=>{c.fillStyle=col;c.font='bold 92px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ch,64,66)});
+ TX.ring=tex(c=>{const g=c.createRadialGradient(64,64,10,64,64,62);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.6,'rgba(255,255,255,.12)');g.addColorStop(.84,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,128,128)});
+ MAT.e=std('#2f9fe8',{emissive:'#12609a'});MAT.h=std('#ff5fa8',{emissive:'#8f1a55'});MAT.em=new THREE.SpriteMaterial({map:sg('−','#fff'),depthTest:false});MAT.hp=new THREE.SpriteMaterial({map:sg('+','#fff'),depthTest:false});
+ MAT.O=std('#e5534b');MAT.H=std('#ffffff');MAT.trap=std('#1a1f24',{emissive:'#000'});MAT.pt=std('#c9d3da',{metalness:.3,roughness:.3});MAT.co=std('#8a5a3c');MAT.bond=std('#d5e3e6');
+ waveM=new THREE.MeshBasicMaterial({color:'#fff'});wave();
+ // fiber: back half of a cylinder, cut along its axis so the lattice shows
+ MAT.shell=std('#fff',{side:THREE.DoubleSide,roughness:.75});MAT.cut=std('#fff',{roughness:.9});MAT.m=std('#fff');MAT.a=std('#fff');
+ shell=new THREE.Mesh(new THREE.CylinderGeometry(FR,FR,LX*2,64,1,true,Math.PI/2,Math.PI),MAT.shell);shell.geometry.rotateZ(-Math.PI/2);
+ {const b=new THREE.Box3().setFromObject(shell);if(b.max.z>.5)shell.rotation.x=Math.PI;const b2=new THREE.Box3().setFromObject(shell);if(b2.max.z>.5||b2.max.y<1)shell.rotation.x=Math.PI/2}
+ scF.add(shell);const cut=new THREE.Mesh(new THREE.PlaneGeometry(LX*2,FR*2),MAT.cut);cut.position.z=-.12;scF.add(cut);
+ for(const d of[-1,1]){const e=new THREE.Mesh(new THREE.CylinderGeometry(FR,FR,5,64),MAT.shell);e.rotation.z=Math.PI/2;e.position.x=d*(LX+2.5);scF.add(e)} // uncut fiber ends
+ const pm=[],pa=[];for(let i=0;i<24;i++)for(let j=0;j<10;j++){const p=[-LX+.25+i*.5,-FR+.22+j*.485,-.04];((i+j)%2?pm:pa).push(p)}
+ atM=inst(GEO.s,MAT.m,pm,.17);atA=inst(GEO.s,MAT.a,pa,.21);scF.add(atM,atA);
+ const cl=(x,y,mt)=>{const g=new THREE.Group(),s=Math.sign(y);for(const[a,b,c,r]of[[0,.1,0,.3],[.32,.02,.1,.24],[-.32,.02,.05,.24],[.12,.05,.3,.22],[-.15,.32,.08,.2],[.18,.32,.02,.2]]){const o=new THREE.Mesh(GEO.s,mt);o.scale.setScalar(r);o.position.set(a,b*s,c);g.add(o)}g.position.set(x,y,.05);return g};
+ pt=new THREE.Group();co=new THREE.Group();sitesE.forEach(s=>pt.add(cl(s[0],s[1],MAT.pt)));sitesH.forEach(s=>co.add(cl(s[0],s[1],MAT.co)));scF.add(pt,co);
+ // water
+ water={p:[],o:new THREE.InstancedMesh(GEO.s,MAT.O,90),h:new THREE.InstancedMesh(GEO.s,MAT.H,180)};
+ while(water.p.length<90){const x=(R()-.5)*19,y=(R()-.5)*11,z=(R()-.6)*8;if(Math.hypot(y,z)>FR+.7&&!(z>-.5&&Math.abs(y)<FR+.6))water.p.push({x,y,z,a:R()*6,b:R()*6,f:.3+R()*.5})}scF.add(water.o,water.h);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.1,5,40,1,true),MAT.beam=new THREE.MeshBasicMaterial({transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false}));beam.scale.z=.35;beam.position.set(0,FR+2.5,.2);scF.add(beam);
+ // bands
+ cbS=box(6.8,.9,2.2,MAT.cb=std('#3b8fc9',{transparent:true,opacity:.3,depthWrite:false}));vbS=box(6.8,.9,2.2,MAT.vb=std('#c94a86',{transparent:true,opacity:.34,depthWrite:false}));scB.add(cbS,vbS);
+ MAT.ln=new THREE.MeshBasicMaterial({color:'#eefaf8'});for(const e of[0,1.23]){for(let i=0;i<19;i++){const b=box(.32,.035,.035,MAT.ln);b.position.set(-4.86+i*.54,Y(e),-1.15);scB.add(b)}}
+ const ve=[];for(let i=0;i<12;i++)for(let j=0;j<4;j++)ve.push([-3.1+i*.564,0,-.8+j*.53]);vbE=inst(GEO.s,std('#2f7fb4',{transparent:true,opacity:.6}),ve,.1);scB.add(vbE);
+ trapF=[];trapB=[];
+ // one-photon story objects
+ demo.g=new THREE.Group();demo.ph=new THREE.Mesh(waveG,waveM);demo.em=new THREE.Mesh(waveG,demo.emM=new THREE.MeshBasicMaterial());demo.e=carrier(-1);demo.h=carrier(1);demo.e2=carrier(-1);for(const k of['e','h','e2'])demo[k].scale.setScalar(1.35);demo.tr=box(.9,.08,.7,MAT.trap2=std('#ffd9a0',{emissive:'#6b4a1c'}));demo.rings=[0,1,2].map(()=>new THREE.Sprite(new THREE.SpriteMaterial({map:TX.ring,color:'#ff9a5c',transparent:true,depthTest:false})));demo.g.add(demo.ph,demo.em,demo.e,demo.h,demo.e2,demo.tr,...demo.rings);demo.ph.rotation.z=demo.em.rotation.z=Math.PI/2;scB.add(demo.g);
+ // reaction scene
+ rx.slab=new THREE.Group();rx.pt=new THREE.Group();const sm=[],sa=[],sp=[];for(let i=-4;i<=4;i++)for(let k=-3;k<=2;k++)for(let l=0;l<2;l++){((i+k+l)%2===0?sm:sa).push([i*.95,-l*.85,k*.95])}
+ for(let l=0;l<2;l++)for(let i=-4;i<=4;i++)for(let k=-3;k<=2;k++)sp.push([i*1.02+(k+l&1)*.5,-l*.85,k*.9]);
+ rx.slab.add(inst(GEO.s,MAT.m,sm,.42),inst(GEO.s,MAT.a,sa,.46));rx.pt.add(inst(GEO.s,MAT.pt,sp,.5));scR.add(rx.slab,rx.pt);
+ rx.at={};for(const k of['Oa','Ob','Ha','Hb','Hc','Hd','He','Hf']){const o=new THREE.Mesh(GEO.s,k[0]==='O'?MAT.O:MAT.H);o.scale.setScalar(k[0]==='O'?.42:.25);scR.add(o);rx.at[k]=o}
+ rx.bond=[...Array(12)].map(()=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,1,10),MAT.bond);scR.add(o);return o});rx.q=carrier(1);rx.qe=carrier(-1);for(const q of[rx.q,rx.qe]){const c=q.children[0];c.material=c.material.clone();c.material.depthTest=false;c.renderOrder=5;q.children[1].renderOrder=6} // visible through the solid
+ rx.q.scale.setScalar(1.5);rx.qe.scale.setScalar(1.5);scR.add(rx.q,rx.qe);
+}
+function paint(){const x=m();MAT.shell.color.set(x.c).multiplyScalar(.78);MAT.cut.color.set(x.c).multiplyScalar(.42);MAT.m.color.set(x.m);MAT.a.color.set(x.a);MAT.beam.color.set(css(S.nm));
+ cbS.position.y=Y(x.cb)+.45;vbS.position.y=Y(x.vb)-.45;vbE.position.y=Y(x.vb)-.4;pt.visible=co.visible=S.co;wave();syncTraps()}
+const mtx=typeof THREE!=='undefined'?new THREE.Matrix4():0;
+function flow(t){let i=0;for(const p of water.p){const x=p.x+Math.sin(t*p.f+p.a)*.35,y=p.y+Math.cos(t*p.f*.8+p.b)*.3,r=p.a+t*p.f*.6;mtx.makeScale(.2,.2,.2);mtx.setPosition(x,y,p.z);water.o.setMatrixAt(i,mtx);for(const d of[0,1]){const a=r+d*1.82;mtx.makeScale(.12,.12,.12);mtx.setPosition(x+Math.cos(a)*.25,y+Math.sin(a)*.25,p.z+(d?.06:-.06));water.h.setMatrixAt(i*2+d,mtx)}i++}water.o.instanceMatrix.needsUpdate=water.h.instanceMatrix.needsUpdate=true}
+
+/* ---------- stories ---------- */
+const FATES=[['sep','Separate and react'],['rad','Recombine: emit light'],['trap','Recombine: at a defect'],['aug','Recombine: Auger']];
+function steps(){const x=m(),E=hv(),ex=E-x.eg;
+ if(S.view==='one'){if(!ok())return[['The photon arrives',`It carries ${E.toFixed(2)} eV.`],['It passes through',`${x.n} needs at least ${x.eg.toFixed(1)} eV. There are no allowed states inside the gap, so no electron can take the energy. Choose a wavelength below ${Math.round(1240/x.eg)} nm.`]];
+ const a=[['The photon arrives',`At ${S.nm} nm it carries ${E.toFixed(2)} eV. The valence band is full of electrons and the conduction band is empty.`],['An electron jumps the gap',`The photon disappears and its energy lifts one electron from the valence band to the conduction band (${x.orb}). The empty place left behind is the hole, which acts as a positive charge. ${x.d?'The gap is direct, so light alone can do this near the band edge.':'The gap is indirect, so near the band edge a lattice vibration must help, and absorption there is weak.'}`],['Both cool to the band edges',`The spare ${ex.toFixed(2)} eV leaves as lattice vibrations within about a picosecond. The electron settles at ${V(x.cb)} and the hole at ${V(x.vb)}.`]];
+ const F={sep:[['They move apart','The electron heads for a reduction site and the hole for an oxidation site. Cocatalysts and surface fields pull them in different directions. In a thin nanofiber the surface is close, which helps.'],[canH()?'They cross into the water':'Only the hole can react',(canH()?`The electron drops from ${V(x.cb)} to the H⁺/H₂ level at 0 V. `:`The electron sits at ${V(x.cb)}, below the H⁺/H₂ level at 0 V, so it is stuck. It needs an applied bias or a second semiconductor. `)+(x.cor===1?`The hole at ${V(x.vb)} could oxidize water, but it attacks the crystal first: ${x.corT}.`:`The hole at ${V(x.vb)} takes an electron from water at +1.23 V.`)]],
+ rad:[['They meet again','The electron and hole attract each other and drift back to the same place.'],['The electron falls and light comes out',`It drops straight back into the hole and emits a photon of about ${Math.round(1240/x.eg)} nm. This is photoluminescence. ${x.d?'It is fairly likely in a direct-gap material.':'It is rare in an indirect-gap material.'}`]],
+ trap:[['A defect catches the electron','A missing atom or an impurity creates a level inside the gap. The electron drops into it and is held there. This is Shockley–Read–Hall recombination.'],['The hole arrives and the pair is lost','The electron falls the rest of the way as heat, with no light. In most oxide photocatalysts this kind of loss dominates, so good crystal quality matters.']],
+ aug:[['Three carriers crowd together','Under intense light a second electron is close by when the pair meets.'],['The energy goes to the other electron','The pair recombines and throws the second electron high into the conduction band. It then cools and the energy ends up as heat.']]};
+ return a.concat(F[S.fate])}
+ return S.half==='ox'?[['Water docks on the surface',`A water molecule binds through its oxygen to a surface metal atom. ${x.cor===1?`On ${x.n} the holes usually attack the crystal first, so this is the path it would need to follow.`:`Holes arrive from inside ${x.n} at ${V(x.vb)}.`}`],['First hole: OH stays','The hole breaks an O–H bond. A proton leaves into the water. On TiO₂, calculations find this first step is the hardest.','H₂O + * + h⁺ → *OH + H⁺'],['Second hole: O stays','The second proton leaves and a bare oxygen atom remains on the site.','*OH + h⁺ → *O + H⁺'],['Third hole: the O–O bond forms','A second water molecule attacks the oxygen atom. This makes a hydroperoxo group.','*O + H₂O + h⁺ → *OOH + H⁺'],['Fourth hole: O₂ leaves','The last proton goes and an oxygen molecule escapes. The site is free again. Overall: 2H₂O + 4h⁺ → O₂ + 4H⁺.','*OOH + h⁺ → * + O₂ + H⁺']]
+ :[['Protons wait at the platinum',`In acid, protons travel as H₃O⁺. ${canH()?`Electrons arrive from ${x.n} at ${V(x.cb)}.`:`Electrons from ${x.n} sit at ${V(x.cb)}, too low to drive this step. It is shown as it would run with a bias.`}`],['First electron: H sticks','A proton takes an electron and becomes a hydrogen atom bound to platinum. This is the Volmer step.','H⁺ + e⁻ + * → H*'],['Second electron: another H','A second proton does the same beside it.','H⁺ + e⁻ + * → H*'],['H₂ forms and leaves','The two atoms join and lift off. This is the Tafel step. Alternatively, a proton and an electron can pull H* off directly (Heyrovsky step).','2H* → H₂ + 2*']]}
+function story(){const s=steps(),i=Math.min(s.length-1,Math.floor(S.u)),t=s[i];$('cap').innerHTML=`<b>${i+1} of ${s.length}: ${t[0]}</b>${t[2]?`<code>${t[2]}</code>`:''}${t[1]}`;story.i=i;
+ $('opts').innerHTML=(S.view==='one'?FATES:[['ox','Oxygen side (holes)'],['red','Hydrogen side (electrons)']]).map(f=>`<button data-f="${f[0]}" aria-pressed="${f[0]===(S.view==='one'?S.fate:S.half)}">${f[1]}</button>`).join('')}
+function poseOne(){const x=m(),u=S.u,i=Math.floor(u),p=ease(clamp((u-i)*1.35,0,1)),d=demo,ex=hv()-x.eg,vis=(o,v)=>o.visible=!!v;
+ const cb=Y(x.cb),vb=Y(x.vb),hi=Y(x.cb-ex*.6),lo=Y(x.vb+ex*.4);d.rings.forEach(r=>vis(r,0));vis(d.em,0);vis(d.e2,0);vis(d.tr,S.fate==='trap'&&ok());d.tr.position.set(.9,Y(x.cb+.55),0);
+ const heat=(X,Yy,q)=>d.rings.forEach((r,k)=>{const t=(q*1.5+k/3)%1;vis(r,q>.02&&q<.98);r.position.set(X,Yy,.5);r.scale.setScalar(.5+t*1.6);r.material.opacity=(1-t)*.8});
+ if(!ok()){vis(d.e,0);vis(d.h,0);vis(d.ph,1);d.ph.position.set(mix(-6.5,6.5,clamp(u/2,0,1)),Y(1.1),.4);return}
+ vis(d.ph,i===0);d.ph.position.set(mix(-6.5,-.9,p),mix(Y(1.2),vb,p),.4);vis(d.e,1);vis(d.h,i>0);const e=d.e.position,h=d.h.position;
+ e.set(0,vb,.4);h.set(0,vb,.4);
+ if(i===1){e.y=mix(vb,hi,p);h.y=lo}
+ else if(i===2){e.set(mix(0,.9,p),mix(hi,cb,p),.4);h.set(mix(0,-.9,p),mix(lo,vb,p),.4);heat(e.x,e.y,p)}
+ else if(i>2){const f=S.fate,q=i===3?p:1,z=i===4?p:0;e.set(.9,cb,.4);h.set(-.9,vb,.4);
+  if(f==='sep'){e.x=mix(.9,3.1,q);h.x=mix(-.9,-3.1,q);if(canH()){e.x+=z*1.4;e.y=mix(cb,Y(0),z)}h.x-=z*1.4;h.y=mix(vb,x.cor===1?vb:Y(1.23),z)}
+  if(f==='rad'){e.x=mix(.9,0,q);h.x=mix(-.9,0,q);e.y=mix(cb,vb,clamp(z*2,0,1));if(z>.45){vis(d.em,1);vis(d.h,0);d.emM.color.set(css(1240/x.eg));d.em.position.set(mix(1,6.6,(z-.45)/.55),(cb+vb)/2,.4)}}
+  if(f==='trap'){e.y=mix(cb,Y(x.cb+.55),q);h.x=mix(-.9,.9,i===3?0:clamp(z*2,0,1));const k=clamp(z*2-1,0,1);e.y=mix(e.y,vb,k);if(i===3)heat(e.x,e.y,p);else if(k>0){heat(.9,vb,k);vis(d.h,k<.95)}}
+  if(f==='aug'){vis(d.e2,1);e.x=mix(.9,0,q);h.x=mix(-.9,0,q);const up=Math.min(x.eg*ES,1.5);d.e2.position.set(mix(2.8,.75,q),cb+(z<.5?z*2*up:up*(1-(z-.5)*1.4)),.4);e.y=mix(cb,vb,clamp(z*2,0,1));if(z>.5){vis(d.h,0);heat(.75,d.e2.position.y,(z-.5)*2)}}}}
+const far=[9,9,-9],W=(x,y,z=0,s=1)=>[[x,y,z],[x+.55*s,y+.42,z+.1],[x-.55*s,y+.42,z+.1]];
+const w0=W(-.4,4),w1=W(0,1.3),w2=W(3.6,3.7,-.4);
+const KF={ox:[
+ {Oa:w0[0],Ha:w0[1],Hb:w0[2],Ob:w2[0],Hc:w2[1],Hd:w2[2]},{Oa:w1[0],Ha:w1[1],Hb:w1[2],Ob:w2[0],Hc:w2[1],Hd:w2[2]},
+ {Oa:[0,1.3,0],Ha:[.45,1.85,.1],Hb:[-3.3,2.4,.6],Ob:w2[0],Hc:w2[1],Hd:w2[2]},{Oa:[0,1.25,0],Ha:[2.9,1.7,1.6],Hb:[-3.9,2.9,.5],Ob:w2[0],Hc:w2[1],Hd:w2[2]},
+ {Oa:[0,1.3,0],Ob:[.7,2.15,0],Hc:[1.38,2,.1],Hd:[-1.9,3.7,.4],Ha:[3.6,1.8,1.6],Hb:[-4.1,3,.4]},{Oa:[-.45,3.6,0],Ob:[.55,3.9,0],Hc:[2.6,2.9,.7],Hd:[-2.5,4,.4],Ha:[4,1.9,1.6],Hb:[-4.3,3,.3]}],
+red:(()=>{const o1=[-2,2.6,0],o2=[2,2.6,0],h=(o,a,b,c=0)=>[o[0]+a,o[1]+b,o[2]+c],s={Oa:o1,Hc:h(o1,-.6,.3),Hd:h(o1,.1,.55,.4),Ob:o2,He:h(o2,.6,.3),Hf:h(o2,-.1,.55,.4)},A={...s,Ha:h(o1,.5,-.45),Hb:h(o2,-.5,-.45)},far={...A,Oa:[-2.6,4,0],Hc:[-3.2,4.3,0],Hd:[-2.5,4.55,.4],Ha:[-2.1,3.55,0]},b={...A,Ha:[-.62,.82,.3]},c={...b,Hb:[.62,.82,.3]};return[far,A,b,c,{...c,Ha:[-.27,3.5,.3],Hb:[.27,3.5,.3]}]})()};
+const up=typeof THREE!=='undefined'?new THREE.Vector3(0,1,0):0;
+function poseRx(){const K=KF[S.half],u=S.u,i=Math.min(Math.floor(u),K.length-2),f=clamp(u-i,0,1),hasQ=i>0&&(S.half==='ox'||i<3),p=ease(clamp(hasQ?(f-.32)*1.9:f*1.35,0,1)),A=K[i],B=K[i+1],at=rx.at;rx.slab.visible=S.half==='ox';rx.pt.visible=S.half!=='ox';
+ for(const k in at){at[k].visible=!!A[k];if(A[k])at[k].position.set(...A[k].map((v,j)=>mix(v,B[k][j],p)))}
+ for(const[q,s]of[[rx.q,'ox'],[rx.qe,'red']]){const on=hasQ&&S.half===s&&f<.4;q.visible=on;if(on){const t=ease(f/.4),tx=s==='ox'?0:(i===1?-.6:.6);q.position.set(mix(tx+(s==='ox'?-3.4:3.4),tx,t),mix(-1.6,.55,t),mix(2.6,.6,t))}}
+ let n=0;const link=(a,b)=>{const o=rx.bond[n++];if(!o)return;o.visible=true;const d=b.clone().sub(a);o.scale.y=d.length();o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(up,d.normalize())};
+ const ks=Object.keys(at).filter(k=>at[k].visible);ks.forEach((a,ii)=>{ks.slice(ii+1).forEach(b=>{const t=a[0]+b[0],D=at[a].position.distanceTo(at[b].position);if(D<(t==='OO'?1.25:t==='HH'?.72:.88))link(at[a].position,at[b].position)});const v=at[a].position;if(S.half==='ox'&&a==='Oa'&&v.y<1.6)link(v,new THREE.Vector3(0,0,0));if(S.half==='red'&&a[0]==='H'&&v.y<1.1)link(v,new THREE.Vector3(v.x*.8,.1,0))});
+ for(;n<rx.bond.length;n++)rx.bond[n].visible=false}
+
+/* ---------- labels and drawing ---------- */
+function labs(k){const x=m();if(k==='F')return[['Incident light',[1.2,5.2,0],css(S.nm)],[x.n+' nanofiber, cut open',[0,-FR-.55,0],'#fff'],[S.co?'Pt: electrons react here':'Bare surface: electrons react',[3.9,FR+.95,0],'#8fd6ff'],[S.co?'CoOₓ: holes react here':'Bare surface: holes react',[-3.9,FR+.95,0],'#ff9ccb']].concat(S.def?[['Defect',[traps[0].x,traps[0].y+.5,.3],'#fff']]:[]);
+ if(k==='B'||k==='O')return[['Conduction band '+V(x.cb),[0,Y(x.cb)+1.12,0],'#8fd6ff'],['Valence band '+V(x.vb),[0,Y(x.vb)-1.15,0],'#ff9ccb'],['H⁺/H₂ 0 V',[4.45,Y(0)+(k==='O'?.6:.27),-1.15],'#fff'],['O₂/H₂O +1.23 V',[-4.1,Y(1.23)+(k==='O'?.6:.3),-1.15],'#fff'],[`Gap ${x.eg.toFixed(1)} eV`,[k==='O'?-1.9:0,Y((x.cb+x.vb)/2),0],'#ffd9a0']].concat(k==='O'&&S.fate==='trap'&&ok()?[['Defect level',[2.1,Y(x.cb+.55),0],'#ffd9a0']]:[]);
+ const a=rx.at,o=[];const pos=(k,t,c='#fff')=>{const v=a[k].position;o.push([t,[v.x,v.y+.55,v.z],c])};
+ if(S.half==='ox'){const u=S.u;if(u>1.75)pos('Hb','H⁺');if(u>2.75)pos('Ha','H⁺');if(u>3.75)pos('Hd','H⁺');if(u>4.6)pos('Hc','H⁺');const t=u<1.75?'H₂O':u<2.75?'*OH':u<3.75?'*O':u<4.55?'*OOH':'O₂',v=a.Oa.position;o.push([t,[v.x-1,v.y+.1,v.z],'#ffd9a0']);if(u<3.3)pos('Ob','H₂O');if(rx.q.visible)o.push(['h⁺',rx.q.position.toArray().map((v,i)=>v+(i===1?.5:0)),'#ff9ccb']);o.push([`${x.n} surface`,[-2.4,-1.5,2],'#fff'])}
+ else{const u=S.u,v=a.Oa.position,w=a.Ob.position;o.push([u<1.7?'H₃O⁺':'H₂O',[v.x,v.y+1,v.z],'#fff'],[u<2.7?'H₃O⁺':'H₂O',[w.x,w.y+1,w.z],'#fff']);if(u>1.8&&u<3.2)o.push(['H*',[a.Ha.position.x-.55,1.1,.3],'#ffd9a0']);if(u>2.8&&u<3.2)o.push(['H*',[a.Hb.position.x+.55,1.1,.3],'#ffd9a0']);if(u>3.5)o.push(['H₂',[0,a.Ha.position.y+.6,.3],'#ffd9a0']);if(rx.qe.visible)o.push(['e⁻',rx.qe.position.toArray().map((v,i)=>v+(i===1?.5:0)),'#8fd6ff']);o.push(['Platinum cocatalyst',[-2.4,-1.5,2],'#fff'])}
+ return o}
+const cam=typeof THREE!=='undefined'?new THREE.PerspectiveCamera(36,1,.1,100):0;let pool=[],cur=[];
+function rects(){const W=$('stage').clientWidth,H=$('stage').clientHeight;if(S.view==='one')return[['O',scB,0,0,W,H]];if(S.view==='redox')return[['X',scR,0,0,W,H]];if(W>820){const a=Math.round(W*.57);return[['F',scF,0,0,a,H],['B',scB,a,0,W-a,H]]}const a=Math.round(H*.5);return[['F',scF,0,0,W,a],['B',scB,0,a,W,H-a]]}
+let sw=0,sh=0;
+function draw(){const st=$('stage'),W=st.clientWidth,H=st.clientHeight;if(W!==sw||H!==sh){sw=W;sh=H;ren.setSize(W,H)}ren.setScissorTest(true);cur=rects();let n=0;
+ const live=S.view==='live';demo.g.visible=S.view==='one';for(const c of C)c.b.visible=live;for(const t of trapB)t.visible=live;
+ for(const[k,sc,x,y,w,h]of cur){const c=cams[k];cam.aspect=w/h;const r=Math.max(c.r,c.w/(2*Math.tan(.314)*cam.aspect)*1.04);cam.position.set(c.c[0]+r*Math.sin(c.t)*Math.cos(c.p),c.c[1]+r*Math.sin(c.p),c.c[2]+r*Math.cos(c.t)*Math.cos(c.p));cam.lookAt(...c.c);cam.updateProjectionMatrix();cam.updateMatrixWorld();if(sc.fog){sc.fog.near=r+1;sc.fog.far=r+19}
+  ren.setViewport(x,H-y-h,w,h);ren.setScissor(x,H-y-h,w,h);ren.render(sc,cam);
+  for(const[t,p,col]of labs(k)){const v=new THREE.Vector3(...p).project(cam);let el=pool[n];if(!el){el=document.createElement('span');$('labels').append(el);pool.push(el)}n++;if(el.textContent!==t){el.textContent=t;el.w=el.offsetWidth}el.w=el.w||el.offsetWidth;el.style.color=col;const X=clamp(x+(v.x+1)/2*w-el.w/2,x+6,x+w-el.w-6),yy=y+(1-v.y)/2*h;el.style.display=yy<y+8||yy>y+h-8?'none':'';el.style.transform=`translate(${X}px,${yy-9}px)`}}
+ for(;n<pool.length;n++)pool[n].style.display='none'}
+let last=0,clock=0,seen=true,tt=0;
+function advance(dt){clock+=dt;if(S.view==='live'){tick(dt);place();flow(clock);tt+=dt;if(tt>.2){tt=0;tally()}}else{const n=steps().length;S.u=S.u+dt/3.4;if(S.u>=n){S.u=n-.001;hold+=dt;if(hold>2.5){hold=0;S.u=0}}pose()}}
+let hold=0;function pose(){S.view==='one'?poseOne():poseRx();if(story.i!==Math.min(steps().length-1,Math.floor(S.u)))story()}
+let dirty=true;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!seen||window.__stop)return;if(S.play){advance(dt*S.spd);draw()}else if(dirty){draw();dirty=false}}
+const redraw=()=>{dirty=true};
+
+/* ---------- controls ---------- */
+function change(re){if(re)reset();paint();if(S.view==='live'){place();flow(clock)}else pose();ui();redraw()}
+const pick=i=>{S.mat=i;S.u=0;change(true)};
+function go(){
+ $('mats').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)};
+ $('levels').onclick=e=>{const g=e.target.closest('[data-i]');if(g)pick(+g.dataset.i)};$('levels').onkeydown=e=>{const g=e.target.closest('[data-i]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const i=g.dataset.i;pick(+i);$('levels').querySelector(`[data-i="${i}"]`).focus()}};
+ $('views').onclick=e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.v;S.u=0;hold=0;change()}};
+ $('opts').onclick=e=>{const b=e.target.closest('button');if(b){const f=b.dataset.f;S.view==='one'?S.fate=f:S.half=f;S.u=S.view==='one'&&ok()?2.999:0;hold=0;change();$('opts').querySelector(`[data-f="${f}"]`).focus()}};
+ const jump=d=>{const n=steps().length,i=Math.floor(S.u);if(!S.play){const at=S.u-i>.9;S.u=clamp(d>0?(at?i+1.95:i+.95):i-.05,.95,n-.001)}else S.u=clamp(i+d,0,n-1);hold=0;pose();story();redraw()};$('next').onclick=()=>jump(1);$('prev').onclick=()=>jump(-1);
+ for(const k of['nm','flux','def','spd'])$(k).oninput=e=>{S[k]=+e.target.value;if(k==='def'){for(const c of C)if(c.st==='trap')c.st='free';mkTraps()}if(k==='nm'&&S.view==='one')S.u=0;change(k==='nm')};
+ $('sac').onchange=e=>{S.sac=e.target.value;change(true)};$('cocat').onclick=()=>{S.co=!S.co;change(true)};$('play').onclick=()=>{S.play=!S.play;ui()};$('reset').onclick=()=>{S.u=0;change(true)};
+ const st=$('stage'),pts=new Map();let pinch=0;const hit=e=>{const b=st.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;return cams[(cur.find(r=>x>=r[2]&&x<r[2]+r[4]&&y>=r[3]&&y<r[3]+r[5])||cur[0])[0]]};let act=null;
+ const zoom=(c,f)=>{c.r=clamp(c.r*f,5,30);c.w=clamp(c.w*f,4,30);redraw()};
+ st.onpointerdown=e=>{if(e.target.closest('button'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);act=hit(e);pinch=0;st.setPointerCapture(e.pointerId)};
+ st.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;if(pts.size===2){p[0]=e.clientX;p[1]=e.clientY;const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(act,pinch/d);pinch=d;return}act.t=clamp(act.t-(e.clientX-p[0])*.007,-1.35,1.35);act.p=clamp(act.p+(e.clientY-p[1])*.006,-.5,1.3);p[0]=e.clientX;p[1]=e.clientY;redraw()};
+ st.onpointerup=st.onpointercancel=e=>pts.delete(e.pointerId);st.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom(hit(e),Math.exp(e.deltaY*.004))},{passive:false});
+ const za=f=>cur.forEach(r=>zoom(cams[r[0]],f));$('zin').onclick=()=>za(.85);$('zout').onclick=()=>za(1.18);
+ const io=new IntersectionObserver(e=>{seen=e[0].isIntersecting});io.observe(st);const ro=new ResizeObserver(()=>{levels();redraw()});ro.observe($('levels'));ro.observe(st)}
+function start(d){for(const k in S)if(d&&k in d)S[k]=d[k];try{build();$('wait').remove()}catch(err){console.error(err);$('wait').textContent='This browser cannot show 3D graphics (WebGL). The material data below still works.';$('zoom').remove();S.play=false;levels();matInfo();return}
+ go();change(true);if(S.view==='live')for(let i=0;i<500;i++)tick(.016);place();ui();window.__sim={S,N,C,advance,draw,change,tick,cams};requestAnimationFrame(loop)}
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({...S}));if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+}
+</script></body></html>
